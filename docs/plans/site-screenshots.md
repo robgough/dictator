@@ -177,20 +177,25 @@ voices.
 
 ## iPhone screenshots (separate pipeline)
 
-`docs/media/ios-screenshots/{dictating,keyboard,scratchpad,history}.png` are
-derived from `screenshots/6.7/*.png` with `sips -Z 600` (all 276×600).
+`docs/media/ios-screenshots/{dictating,keyboard,journal,scratchpad}.png` are
+taken from the App Store set in `screenshots/iphone-6.3/` (1206×2622) and
+served at 2× — 552×1200 files, displayed 276×600 by the `<img>` attributes.
 Regenerate after a UI change with:
 
 ```bash
-for f in 03-dictating:dictating 05-keyboard:keyboard 07-scratchpad:scratchpad 04-history:history; do
-  sips -Z 600 screenshots/6.7/${f%%:*}.png --out docs/media/ios-screenshots/${f##*:}.png
+for f in 01-dictate-recording:dictating 03-keyboard:keyboard 04-journal:journal 05-scratchpad:scratchpad; do
+  sips -Z 1200 screenshots/iphone-6.3/${f%%:*}.png --out docs/media/ios-screenshots/${f##*:}.png
 done
 ```
 
 The row is deliberately four wide — a fifth wraps to 2+2+1 at desktop widths and
-the orphan reads as broken.
+the orphan reads as broken. `screenshots/ipad-13/` and `screenshots/duo/` hold
+the wide-screen sets if the page ever wants an iPad shot.
 
-Note: the current `07-scratchpad` capture shows a "Not syncing with your Mac"
-banner, so the caption on the site is worded around it ("Point it at the same
-shared folder as the Mac…"). If you re-shoot with syncing configured, the
-caption can be simplified.
+## App icons and the OG card
+
+`docs/media/dictator-icon.png` and `dictator-meetings-icon.png` are rendered
+from the installed apps (`NSWorkspace.icon(forFile:)` at 1024, so the Icon
+Composer glass is what macOS draws), cropped to the icon shape to drop the
+standard transparent margin, and resized to 512. `og-card.png` is
+`media/og-card.html` rendered by headless Chrome at 1200×630.

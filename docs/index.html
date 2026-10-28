@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Dictator — Local-first dictation, meetings and keyboard for Mac and iPhone</title>
-    <meta name="description" content="Three free, local-first apps: dictation for the Mac, meeting notes for the Mac, and a dictation keyboard for iPhone. Speech and language models run entirely on your own device — no account, no subscription, nothing uploaded.">
+    <title>Dictator — Local-first dictation, meetings and keyboard for Mac, iPhone and iPad</title>
+    <meta name="description" content="Three free, local-first apps: dictation for the Mac, meeting notes for the Mac, and a dictation keyboard for iPhone and iPad. Speech and language models run entirely on your own device — no account, no subscription, nothing uploaded.">
     <link rel="canonical" href="https://dictator.robgough.net/">
     <link rel="icon" type="image/png" href="media/dictator-icon.png">
     <link rel="apple-touch-icon" href="media/dictator-icon.png">
@@ -16,21 +16,21 @@
     <meta property="og:site_name" content="Dictator">
     <meta property="og:url" content="https://dictator.robgough.net/">
     <meta property="og:title" content="Dictator — Talk to your Mac. Not the cloud.">
-    <meta property="og:description" content="Free, local-first dictation for the Mac, meeting notes that write themselves, and a dictation keyboard for iPhone. Everything runs on your own device.">
+    <meta property="og:description" content="Free, local-first dictation for the Mac, meeting notes that write themselves, and a dictation keyboard for iPhone and iPad. Everything runs on your own device.">
     <meta property="og:image" content="https://dictator.robgough.net/media/og-card.png">
     <meta property="og:image:secure_url" content="https://dictator.robgough.net/media/og-card.png">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Dictator — local-first dictation for Mac and iPhone, plus Dictator Meetings. Free, open source, runs on Apple Silicon.">
+    <meta property="og:image:alt" content="Dictator — local-first dictation for Mac, iPhone and iPad, plus Dictator Meetings. Free, open source, runs on Apple Silicon.">
     <meta property="og:locale" content="en_GB">
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Dictator — Talk to your Mac. Not the cloud.">
-    <meta name="twitter:description" content="Free, local-first dictation for the Mac, meeting notes that write themselves, and a dictation keyboard for iPhone. Everything runs on your own device.">
+    <meta name="twitter:description" content="Free, local-first dictation for the Mac, meeting notes that write themselves, and a dictation keyboard for iPhone and iPad. Everything runs on your own device.">
     <meta name="twitter:image" content="https://dictator.robgough.net/media/og-card.png">
-    <meta name="twitter:image:alt" content="Dictator — local-first dictation for Mac and iPhone, plus Dictator Meetings. Free, open source, runs on Apple Silicon.">
+    <meta name="twitter:image:alt" content="Dictator — local-first dictation for Mac, iPhone and iPad, plus Dictator Meetings. Free, open source, runs on Apple Silicon.">
 
     <!-- Structured data -->
     <script type="application/ld+json">
@@ -38,7 +38,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Dictator",
-        "description": "Free, local-first dictation for the Mac, meeting notes (Dictator Meetings) for the Mac, and a dictation keyboard for iPhone. Transcription and language models run entirely on-device.",
+        "description": "Free, local-first dictation for the Mac, meeting notes (Dictator Meetings) for the Mac, and a dictation keyboard for iPhone and iPad. Transcription and language models run entirely on-device.",
         "url": "https://dictator.robgough.net/",
         "downloadUrl": "https://github.com/robgough/dictator/releases/download/v2026.10.0/Dictator.dmg",
         "applicationCategory": "ProductivityApplication",
@@ -1205,7 +1205,7 @@
         <li><a href="#meetings-requirements">Requirements</a></li>
     </ul>
 </nav>
-<nav class="toc platform-ios" aria-label="On this page (iPhone)">
+<nav class="toc platform-ios" aria-label="On this page (iPhone and iPad)">
     <p class="toc-label">On this page</p>
     <ul>
         <li><a href="#ios-keyboard">The keyboard</a></li>
@@ -1226,7 +1226,7 @@
     <div class="platform-switch" role="tablist" aria-label="Choose app">
         <button type="button" role="tab" data-platform-target="mac" aria-selected="true">Mac</button>
         <button type="button" role="tab" data-platform-target="meetings" aria-selected="false">Meetings</button>
-        <button type="button" role="tab" data-platform-target="ios" aria-selected="false">iPhone</button>
+        <button type="button" role="tab" data-platform-target="ios" aria-selected="false">iPhone &amp; iPad</button>
     </div>
 
     <!-- ============ Mac content stream ============ -->
@@ -1323,7 +1323,7 @@
             </div>
             <div class="feature">
                 <h3>A question stays a question</h3>
-                <p>Dictate "why is the build failing?" into a document and a naive cleanup model will helpfully try to <em>answer</em> you. Question-shaped dictation skips the rewrite entirely, and the prompts are walled off from acting on instructions found in your speech — "tell me a joke" gets punctuated, not performed.</p>
+                <p>Dictate "why is the build failing?" into a document and a naive cleanup model will helpfully try to <em>answer</em> you. So every pass is checked for exactly that: a question has to come back still a question, with the words you said, or the rewrite is thrown away. The prompts are walled off from acting on instructions found in your speech, too — "tell me a joke" gets punctuated, not performed.</p>
             </div>
             <div class="feature">
                 <h3>Chat casing, in chat</h3>
@@ -1339,15 +1339,15 @@
             </div>
             <div class="feature">
                 <h3>Names spelled your way</h3>
-                <p>Dictator reads a little of the text around your cursor and hands the distinctive names and terms to the model, so "Siobhán" comes back with her accent on, even though speech recognition dropped it. Nothing read this way is stored or transcribed.</p>
+                <p>Dictator reads a little of the text around your cursor — and, with a model that can see, a snapshot of the window you're in — and hands the distinctive names and terms to the model, so "Siobhán" comes back with her accent on, even though speech recognition dropped it. Nothing read this way is stored or transcribed.</p>
             </div>
             <div class="feature">
                 <h3>A ramble becomes paragraphs</h3>
-                <p>Past roughly 60 words you get paragraph breaks. The model is only allowed to reply with the sentence <em>numbers</em> that should start a new paragraph, so applying it is a pure whitespace edit — it is structurally impossible for a word to change. Very long dictations are handled in chunks so the ending doesn't get quietly summarised.</p>
+                <p>Past roughly 60 words you get paragraph breaks. The model is only allowed to reply with the sentence <em>numbers</em> that should start a new paragraph, so applying it is a pure whitespace edit — it is structurally impossible for a word to change. Very long dictations are checked so the ending doesn't get quietly summarised.</p>
             </div>
             <div class="feature">
                 <h3>A safety net when it goes wrong</h3>
-                <p>Every AI pass is checked afterwards: enough of your original words have to survive, and the text isn't allowed to balloon. If a pass fails the check it's thrown away, the earlier version is used, and the HUD tells you it happened. Nothing gets silently rewritten into something you didn't say.</p>
+                <p>Every AI pass is checked afterwards: enough of your original words have to survive, the text isn't allowed to balloon, and on longer dictations each stretch the model dropped is checked for anything that mattered. If a pass fails it's thrown away, the earlier version is used, and the HUD tells you it happened. Nothing gets silently rewritten into something you didn't say.</p>
             </div>
             <div class="feature">
                 <h3>Words it always mishears</h3>
@@ -1486,7 +1486,7 @@
             </div>
             <div class="feature">
                 <h3>History that shows the work</h3>
-                <p>"What did the AI actually change?" is answerable: history keeps every stage a dictation went through, labelled with the pass and the style that produced it — not just the final output.</p>
+                <p>"What did the AI actually change?" is answerable: history keeps every stage a dictation went through, labelled with the pass and the style that produced it — including the passes that changed nothing, were skipped, or were thrown away, and why.</p>
             </div>
             <div class="feature">
                 <h3>Follows you between Macs</h3>
@@ -1526,13 +1526,13 @@
             <figcaption>The Scratchpad slid in at the right — with a meeting's notes open behind it and a dictation in progress.</figcaption>
         </figure>
 
-        <p style="margin-top: 22px;">There's one pad, kept as <code>scratchpad.md</code> alongside your other settings, so the note you started on the laptop is there on the desktop. Four widths (Small, Medium, Large, Extra large), and the shortcut, width and an on/off switch live in Settings → General.</p>
+        <p style="margin-top: 22px;">There's one pad, kept as <code>scratchpad.md</code> alongside your other settings, so the note you started on the laptop is there on the desktop — and on your iPhone or iPad, in the Dictator app's Scratchpad tab. Four widths (Small, Medium, Large, Extra large), and the shortcut, width and an on/off switch live in Settings → General.</p>
     </section>
 
     <section id="journal" class="platform-mac">
         <h2>Journal</h2>
         <p class="lede">Press ⌥J and say what's on your mind. It's tidied up like any other dictation and added to that day's Markdown file, not pasted into the app you're in.</p>
-        <p>The files are yours: one per day, in your Dictator folder, readable in Obsidian or anything else. The journal window shows them as a calendar, and you can edit entries there.</p>
+        <p>The files are yours: one per day, in your Dictator folder, readable in Obsidian or anything else. The journal window shows them as a calendar, and you can edit entries there. Point the iPhone and iPad app at the same folder and its Journal tab writes to the same files.</p>
 
         <figure class="shot">
             <div class="demo-frame">
@@ -1593,7 +1593,7 @@
         </div>
 
         <h3>Language model — the cleanup passes and Assistant mode</h3>
-        <p>With Apple Intelligence enabled, Dictator uses Apple's on-device foundation model: nothing extra to download, and effectively no in-process RAM cost because the system already has it loaded. The MLX models below are the alternative if you'd rather choose your own, or aren't using Apple Intelligence.</p>
+        <p>With Apple Intelligence enabled, Dictator uses Apple's on-device foundation model: nothing extra to download, effectively no in-process RAM cost because the system already has it loaded, and on macOS 27 it can read your screen too. The MLX models below are the alternative if you'd rather choose your own, or aren't using Apple Intelligence.</p>
 
         <div class="ram-tiers">
             <div class="ram-tier lean">
@@ -1606,7 +1606,7 @@
             </div>
             <div class="ram-tier generous">
                 <h4>32 GB+ <span class="tag">Generous</span></h4>
-                <p>Default is <strong>Qwen 3.5 9B</strong> — best formatting, and the cheapest model that can read your screen. <strong>Gemma 4 E4B</strong> also fits, and <strong>Gemma 4 12B</strong> wants this much RAM to itself.</p>
+                <p>Default is <strong>Qwen 3.5 9B</strong> — best formatting, and the smallest MLX model that can read your screen. <strong>Gemma 4 E4B</strong> also fits, and <strong>Gemma 4 12B</strong> wants this much RAM to itself.</p>
             </div>
         </div>
 
@@ -1648,7 +1648,7 @@
             <div class="tradeoff-card">
                 <h3>What you give up</h3>
                 <ul>
-                    <li><strong>RAM.</strong> With Apple's foundation model doing the LLM work, any Apple Intelligence–capable Mac is fine. With an MLX model instead: 16 GB minimum, 24 GB+ for the 3B, more above that.</li>
+                    <li><strong>RAM.</strong> With Apple's foundation model doing the LLM work, any Apple Intelligence–capable Mac is fine. With an MLX model instead: 16 GB minimum, 24 GB+ for the 4B, more above that.</li>
                     <li><strong>Speed.</strong> A small local model takes a second or two per pass. A frontier cloud model has orders of magnitude more compute behind it.</li>
                     <li><strong>Ceiling.</strong> Apple's model and a small MLX model — even Gemma 4 E4B — are not Claude. For dictation cleanup they're plenty; for genuinely hard text work the frontier still wins.</li>
                     <li><strong>First run.</strong> The speech model (~500 MB) downloads on first dictation. An MLX language model is another 0.8–6.7 GB on top.</li>
@@ -1885,13 +1885,13 @@
             <span class="logo">Dictator</span>
         </div>
         <h1>Talking to yourself.<br><span class="accent">No cloud.</span></h1>
-        <p class="tagline">A dictation keyboard for iPhone, and the app behind it. Tap the mic, talk, then tap Paste to drop the words in — with spoken punctuation, emoji by name, and times written the way you'd type them. Transcription runs on the Neural Engine. Nothing leaves the phone.</p>
+        <p class="tagline">A dictation keyboard for iPhone and iPad, and the app behind it. Tap the mic, talk, and the words land in the field you're typing in — with spoken punctuation, emoji by name, and times written the way you'd type them. Transcription runs on the Neural Engine. Nothing leaves the device.</p>
 
         <div class="download-row">
             <div class="download-col">
                 <a class="app-store-badge"
-                   href="https://apps.apple.com/app/dictator-voice-typing/id6772823676"
-                   aria-label="Download Dictator for iPhone on the App Store">
+                   href="https://apps.apple.com/app/dictator-offline-voice-to-text/id6772823676"
+                   aria-label="Download Dictator for iPhone and iPad on the App Store">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 52" role="img" aria-hidden="true" focusable="false">
                         <rect x="0" y="0" width="156" height="52" rx="9" ry="9" fill="#000"/>
                         <rect x="0.5" y="0.5" width="155" height="51" rx="8.5" ry="8.5" fill="none" stroke="#a6a6a6" stroke-width="1"/>
@@ -1900,7 +1900,7 @@
                         <text x="42" y="38" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.1">App Store</text>
                     </svg>
                 </a>
-                <span class="col-meta">iPhone · iOS 26+ · ~460 MB speech model</span>
+                <span class="col-meta">iPhone &amp; iPad · iOS 26+ · ~460 MB speech model</span>
             </div>
         </div>
 
@@ -1909,8 +1909,8 @@
             <li class="chip">Works in any app</li>
             <li class="chip">Dictate &amp; Assist</li>
             <li class="chip">Types fine without Full Access</li>
-            <li class="chip">Scratchpad syncs with the Mac</li>
-            <li class="chip">No background recording</li>
+            <li class="chip">Journal &amp; Scratchpad sync with the Mac</li>
+            <li class="chip">iPhone &amp; iPad</li>
         </ul>
 
         <p class="preview-note">
@@ -1920,17 +1920,17 @@
 
     <section id="ios-keyboard" class="platform-ios">
         <h2>The keyboard</h2>
-        <p class="lede">A system keyboard with three extra keys: a mic to dictate, a wand to reshape text you've copied, and a Paste key that drops the result exactly where you want it.</p>
+        <p class="lede">A system keyboard built around a mic, in two short rows — Undo, Paste, Assist and the mic on top; space, return and delete below — so the app you're writing in keeps most of the screen.</p>
         <p>Add it in Settings once and it's available in any text field, in any app — Mail, Messages, Notes, Slack, Safari, whatever you write in. There's nothing for the host app to integrate.</p>
 
         <div class="two-col">
             <div class="mode" style="--mode-color: #007AFF;">
                 <h3>Dictate</h3>
-                <p>Tap the red mic, talk, tap to stop. It's transcribed on the phone, tidied by one optional Apple Intelligence pass, and put on your clipboard — then you tap Paste to place it. "Comma", "new paragraph", "fire emoji" and the rest are honoured.</p>
+                <p>Tap the mic and talk; it turns into a red pill with a level meter, and you tap it again to stop. The words are transcribed on the device, tidied by one optional Apple Intelligence pass, and typed into the field — fitted to what's already there, with a space where they'd run into the last word and a lower-case start mid-sentence. "Comma", "new paragraph", "fire emoji" and the rest are honoured.</p>
             </div>
             <div class="mode" style="--mode-color: #5e5ce6;">
                 <h3>Assist</h3>
-                <p>Copy the text you want changed first — the key says "Copy first" until you have — then tap the wand and speak an instruction: "make this less formal", "translate to French", "tighten it up". The rewrite comes back on the clipboard, ready for Paste.</p>
+                <p>Highlight the text you want changed, tap Assist and speak an instruction: "make this less formal", "translate to French", "tighten it up". The rewrite replaces what you highlighted. If an app won't let the keyboard see the selection, copy the text instead and Assist works from the clipboard.</p>
             </div>
         </div>
 
@@ -1941,18 +1941,18 @@
             </div>
             <div class="feature">
                 <h3>Paste shows you what it'll paste</h3>
-                <p>Before you tap it, the Paste key previews the text and its word count — your last dictation, something from another app, or "nothing on the clipboard". You put the cursor where you want it, or select what you want replaced, and tap once. No auto-paste landing somewhere you didn't expect.</p>
+                <p>Before you tap it, the Paste key previews the text and its word count — your last dictation, something from another app, or "nothing on the clipboard". Put the cursor where you want it, or select what you want replaced, and tap once.</p>
             </div>
         </div>
 
         <div class="callout">
-            <strong>Why it flashes over to the app for a second.</strong> iOS doesn't let a keyboard extension open the microphone at all — that's an Apple rule, not a design choice. So the keyboard hands off to the Dictator app, which records, transcribes, and puts the result on your clipboard; you're returned to where you were, and the Paste key drops it in when you're ready. That's the round-trip you see, and it's why the mic keys need Full Access. Assist works from the clipboard for a related reason: iOS only lets a keyboard see a sliding window of the text around your cursor, which quietly ate the middle of long selections — copying first is the only route that behaves the same in every app.
+            <strong>Why the first dictation opens the app.</strong> iOS doesn't let a keyboard extension open the microphone at all — that's an Apple rule, not a design choice. So the first time, the keyboard hands off to the Dictator app, which starts recording and shows you how to get back; carry on talking, tap Stop, and the text is typed into the field you came from. After that, Dictator can keep the microphone ready in the background — 15 minutes by default, adjustable or off in Settings — and while it's ready, Dictate and Assist record right there in the keyboard with no hop at all. Nothing is kept while it waits, but iOS shows its orange microphone indicator the whole time, and a Live Activity says so with a button to turn it off. That hand-off is also why the mic keys need Full Access.
         </div>
     </section>
 
     <section id="ios-modes" class="platform-ios">
         <h2>In the app</h2>
-        <p class="lede">The app is the recorder the keyboard uses — and a decent voice notepad in its own right.</p>
+        <p class="lede">The app is the recorder the keyboard uses — and a voice notepad and journal in its own right. Three tabs: Dictate, Scratchpad and Journal.</p>
 
         <div class="features pair">
             <div class="feature">
@@ -1965,11 +1965,19 @@
             </div>
             <div class="feature">
                 <h3>Scratchpad, shared with the Mac</h3>
-                <p>The same pad you get with ⌥X on the Mac, as a tab on your phone. Dictate into it, reword a paragraph with the assistant, or type with a slim quick-keyboard. It has its own undo and redo.</p>
+                <p>The same pad you get with ⌥X on the Mac, as a tab on your iPhone or iPad. Dictate into it, reword a paragraph with the assistant, or tidy up with the space, return and delete keys that sit above the tab bar. It has its own undo and redo.</p>
             </div>
             <div class="feature">
-                <h3>History and Vocabulary, one tap away</h3>
-                <p>Both are top-level tabs rather than buried in Settings: a searchable week of transcripts and assists, and the list of words to always spell your way.</p>
+                <h3>A journal you can talk into</h3>
+                <p>Tap the mic to add to today's entry, or write one by hand and add photos from the camera or your library. Browse earlier days on a calendar and search everything you've written. With a shared folder it's the same Markdown files as the Mac's journal.</p>
+            </div>
+            <div class="feature">
+                <h3>iPad, too</h3>
+                <p>Split View, Slide Over, floating windows, any orientation. On a wide screen History sits in a column beside Dictate, and the journal's calendar beside the day you're reading.</p>
+            </div>
+            <div class="feature">
+                <h3>History, and words it always mishears</h3>
+                <p>A searchable week of transcripts and assists is one button away on Dictate. Vocabulary rules in Settings match exactly, by sound or by pattern, the same as on the Mac.</p>
             </div>
         </div>
     </section>
@@ -1991,8 +1999,8 @@
 
         <div class="features pair">
             <div class="feature">
-                <h3>It stops when you leave</h3>
-                <p>There's deliberately no background-audio mode. Switch apps or lock the phone mid-recording and it finishes transcribing what it already heard and puts it on your clipboard — it does not carry on listening out of sight.</p>
+                <h3>It keeps going when you leave</h3>
+                <p>Switch apps or lock the phone mid-recording and it carries on, with a Live Activity on the Lock Screen and in the Dynamic Island to show it's listening. Stop there finishes it and copies the text. The screen won't dim on you mid-sentence, either.</p>
             </div>
             <div class="feature">
                 <h3>English, or the rest of Europe</h3>
@@ -2011,38 +2019,39 @@
 
     <section id="ios-screens" class="platform-ios">
         <h2>Screens</h2>
-        <p class="lede">The recorder, the keyboard, the Scratchpad, and a week of history.</p>
+        <p class="lede">Recording, the keyboard, the Journal and the Scratchpad.</p>
         <div class="ios-screens-row">
             <figure>
                 <img src="media/ios-screenshots/dictating.png"
-                     alt="The Dictator app with a finished transcript in the field above the Dictate and Assist buttons"
+                     alt="The Dictate tab mid-recording: the transcript so far above a red recording pill with a level meter and a timer, and a cancel button beside it"
                      width="276" height="600" loading="lazy">
-                <figcaption>The transcript builds up across presses — keep going, then copy the lot.</figcaption>
+                <figcaption>Recording. The mic becomes a pill you tap to send, with cancel beside it.</figcaption>
             </figure>
             <figure>
                 <img src="media/ios-screenshots/keyboard.png"
-                     alt="The Dictator keyboard showing the Paste key with a preview of the text and its word count, above the Dictate and Assist keys"
+                     alt="The Dictator keyboard under a note: Undo, a Paste key previewing the clipboard, Assist and the mic on the top row, then space, return and delete"
                      width="276" height="600" loading="lazy">
-                <figcaption>The keyboard. Paste previews what's about to land before you tap it.</figcaption>
+                <figcaption>The keyboard. Two short rows, so your app keeps the screen.</figcaption>
+            </figure>
+            <figure>
+                <img src="media/ios-screenshots/journal.png"
+                     alt="The Journal tab on today's date, with three timestamped entries"
+                     width="276" height="600" loading="lazy">
+                <figcaption>Journal. Today's entries, timestamped — the same files as the Mac's.</figcaption>
             </figure>
             <figure>
                 <img src="media/ios-screenshots/scratchpad.png"
-                     alt="The Scratchpad tab with a note open"
+                     alt="The Scratchpad tab with a renovation note open, and its mic and Reword controls above the tab bar"
                      width="276" height="600" loading="lazy">
                 <figcaption>Scratchpad. Point it at the same shared folder as the Mac and the note stays in step.</figcaption>
             </figure>
-            <figure>
-                <img src="media/ios-screenshots/history.png"
-                     alt="History list showing past dictation and assist entries"
-                     width="276" height="600" loading="lazy">
-                <figcaption>A week of transcripts, kept on the phone. Searchable.</figcaption>
-            </figure>
+
         </div>
     </section>
 
     <section id="ios-pipeline" class="platform-ios">
         <h2>How it works</h2>
-        <p class="lede">Audio in, text out, all on the iPhone. Transcribe, then optionally tidy.</p>
+        <p class="lede">Audio in, text out, all on the device. Transcribe, then optionally tidy.</p>
 
         <div class="features">
             <div class="feature">
@@ -2055,7 +2064,7 @@
             </div>
             <div class="feature">
                 <h3>Assist — Apple Intelligence</h3>
-                <p>In the app, the wand feeds the transcript field's text plus your spoken instruction to that same on-device model and replaces it in place, with an Undo so you can step back without thinking about it. From the keyboard it works on what you copied, and hands the rewrite back on the clipboard.</p>
+                <p>In the app, the wand feeds the transcript field's text plus your spoken instruction to that same on-device model and replaces it in place, with an Undo so you can step back without thinking about it. From the keyboard it works on what you've highlighted, or copied, and types the rewrite into the field.</p>
             </div>
         </div>
 
@@ -2070,17 +2079,17 @@
             <div class="tradeoff-card pros">
                 <h3>What you get</h3>
                 <ul>
-                    <li><strong>Privacy.</strong> Audio, transcripts and your instructions never leave the iPhone. No account, no telemetry.</li>
+                    <li><strong>Privacy.</strong> Audio, transcripts and your instructions never leave the device. No account, no telemetry.</li>
                     <li><strong>Offline.</strong> Once the speech model is on disk it works on a plane or in the Underground.</li>
                     <li><strong>Speed.</strong> Parakeet on the Neural Engine is quick — usually faster than typing, even for a short message.</li>
-                    <li><strong>No surprise listening.</strong> No background audio mode, so it can't record when you're not looking at it.</li>
+                    <li><strong>No hidden listening.</strong> Whenever the microphone is on — recording, or kept ready for the keyboard — iOS shows its orange indicator and Dictator shows a Live Activity with a button to stop it.</li>
                 </ul>
             </div>
             <div class="tradeoff-card">
                 <h3>What you give up</h3>
                 <ul>
-                    <li><strong>Apple Intelligence for the clever parts.</strong> The tidy pass and Assist use Apple's on-device model, which needs an iPhone 15 Pro or newer. Without it you still get dictation and the spoken cues; Assist simply hides itself.</li>
-                    <li><strong>Hand-off latency.</strong> iOS won't let a keyboard hold the mic, so the keyboard launches the app to record. It's quick, but it isn't instant.</li>
+                    <li><strong>Apple Intelligence for the clever parts.</strong> The tidy pass and Assist use Apple's on-device model, which needs an iPhone 15 Pro or newer, or an iPad with M1 or A17 Pro or later. Without it you still get dictation and the spoken cues; Assist simply hides itself.</li>
+                    <li><strong>A hop to start.</strong> iOS won't let a keyboard open the mic, so the first dictation opens the app. Keeping the mic ready afterwards removes the hop, at the cost of the orange indicator staying on while it waits.</li>
                     <li><strong>Full Access for dictation.</strong> Typing works without it; the mic keys don't, because that hand-off is what Full Access permits. Nothing is transmitted off the phone either way.</li>
                     <li><strong>First run.</strong> The ~460 MB speech model downloads before your first dictation.</li>
                 </ul>
@@ -2147,7 +2156,7 @@
 
         <details>
             <summary>Does it read what's on my screen?</summary>
-            <p>Only the text right around your cursor or selection, through the same macOS Accessibility API used to paste. No screen recording, no OCR, nothing visual. What it reads goes to the on-device model for that one run and is never stored. Password fields are excluded, apps that don't expose their text are skipped, and for dictation you can turn it off per mode.</p>
+            <p>Two things, both for that one run only and never stored. It reads the text right around your cursor or selection, through the same macOS Accessibility API used to paste — password fields are excluded, and apps that don't expose their text are skipped. And if your model can see — Apple's own on macOS 27, or Qwen 3.5 9B or Gemma 4 12B — it takes a screenshot as you start, so names on screen are spelled right and the assistant knows what you're looking at. That part needs Screen Recording permission, never leaves your Mac, and is one switch in Settings → General.</p>
         </details>
 
         <details>
@@ -2179,7 +2188,7 @@
             <span><strong>Apple Intelligence</strong> enabled — or 16 GB+ RAM to run an MLX language model instead</span>
             <span><strong>~500 MB</strong> of disk for the speech model</span>
         </p>
-        <p class="table-footnote">With Apple Intelligence on, the language-model passes go through Apple's system-resident model, so the in-process RAM cost is effectively zero. The MLX models are there in Settings if you'd rather not use it: the 1B fits a 16 GB Mac comfortably, the 3B wants 24 GB+, and each row carries a Fits / Tight / Too large chip so the cost is visible before you switch.</p>
+        <p class="table-footnote">With Apple Intelligence on, the language-model passes go through Apple's system-resident model, so the in-process RAM cost is effectively zero. The MLX models are there in Settings if you'd rather not use it: the 2B fits a 16 GB Mac comfortably, the 4B wants 24 GB+, and each row carries a Fits / Tight / Too large chip so the cost is visible before you switch.</p>
     </section>
 
     <section id="meetings-faq" class="faq platform-meetings">
@@ -2235,26 +2244,26 @@
 
     <section id="ios-faq" class="faq platform-ios">
         <h2>FAQ</h2>
-        <p class="lede">A few common questions about the iPhone app.</p>
+        <p class="lede">A few common questions about the iPhone and iPad app.</p>
 
         <details>
-            <summary>Which iPhones does it run on?</summary>
-            <p>Dictation works on any iPhone running iOS 26 or newer. Assist and the optional tidy pass use Apple's on-device foundation model, which needs an Apple Intelligence–capable iPhone — as of writing, iPhone 15 Pro / Pro Max and the iPhone 16 line and newer. On an older phone the Assist button hides itself and a note explains why, rather than failing when you tap it.</p>
+            <summary>Which iPhones and iPads does it run on?</summary>
+            <p>Dictation works on any iPhone or iPad running iOS 26 / iPadOS 26 or newer. Assist and the optional tidy pass use Apple's on-device foundation model, which needs an Apple Intelligence–capable device — as of writing, iPhone 15 Pro / Pro Max and the iPhone 16 line and newer, or an iPad with an M1 or A17 Pro chip or later. On an older phone the Assist button hides itself and a note explains why, rather than failing when you tap it.</p>
         </details>
 
         <details>
             <summary>Does it work on iPad?</summary>
-            <p>Not yet — Dictator is an iPhone app today. If iPad support matters to you, say so at <a href="mailto:hello@robgough.net">hello@robgough.net</a>; it helps me judge what to build next.</p>
+            <p>Yes — it's one app for both, with Split View, Slide Over, floating windows and any orientation. On a wide screen History gets its own column beside Dictate, and the Journal's calendar sits beside the day you're reading.</p>
         </details>
 
         <details>
             <summary>Why does the keyboard need Full Access?</summary>
-            <p>iOS keyboard extensions can't open the microphone themselves, so tapping the mic launches Dictator's app to record — and that hand-off is exactly what Full Access permits. It doesn't grant network access, and Dictator makes no network calls. Without it the keyboard still types perfectly well; you just don't get the mic keys.</p>
+            <p>iOS keyboard extensions can't open the microphone themselves, so the keyboard works with Dictator's app to record — and that hand-off is exactly what Full Access permits. It doesn't grant network access, and Dictator makes no network calls. Without it the keyboard still types perfectly well; you just don't get the mic keys.</p>
         </details>
 
         <details>
-            <summary>What does the round-trip look like?</summary>
-            <p>Tap the mic on the keyboard. The Dictator app comes to the front, captures the audio, transcribes it locally, copies the result to your clipboard, then gets out of the way. You're back in the app you were typing in, and the keyboard's Paste key — showing a preview of what's about to land — drops it wherever you put the cursor. A second or two for a short message; longer for a paragraph.</p>
+            <summary>What does dictating from the keyboard look like?</summary>
+            <p>The first time, tapping the mic brings the Dictator app to the front and starts recording; it shows you how to get back, you carry on talking in the app you were in, tap Stop, and the text is typed into the field. After that, while Dictator is keeping the microphone ready (15 minutes by default), the keyboard records in place — a level meter and a Stop button, and the text lands at the cursor. Transcription takes a second or two for a short message; longer for a paragraph.</p>
         </details>
 
         <details>
@@ -2264,12 +2273,12 @@
 
         <details>
             <summary>Does it keep recording when I switch apps?</summary>
-            <p>No, deliberately. There's no background-audio mode in the app at all. If you leave mid-recording it finishes transcribing what it captured and copies that to your clipboard, rather than continuing to listen while you're somewhere else.</p>
+            <p>A recording you've started carries on if you switch apps or lock the phone, with a Live Activity on the Lock Screen and in the Dynamic Island; Stop there finishes it and copies the text. Separately, after a keyboard dictation Dictator can keep the microphone ready so the next one starts instantly. It keeps nothing while it waits, but the orange indicator and a Live Activity stay on, with a button to turn it off — set how long, or turn it off entirely, in Settings.</p>
         </details>
 
         <details>
             <summary>Where do my transcripts live?</summary>
-            <p>On the phone, in a history scoped to the last seven days. Browse it, copy anything back to the clipboard, or clear it from Settings. The Scratchpad is the one thing that travels — it syncs with the Mac app's Scratchpad through your shared folder.</p>
+            <p>On the device, in a history scoped to the last seven days. Browse it, copy anything back to the clipboard, or clear it. The Journal and the Scratchpad are what travel — point them at the same shared folder as the Mac app and they stay in step.</p>
         </details>
 
         <details>
@@ -2281,11 +2290,11 @@
     <section id="ios-requirements" class="reqs-section platform-ios">
         <h2>Requirements</h2>
         <p class="reqs">
-            <span><strong>iPhone</strong> running <strong>iOS 26</strong> or newer</span>
-            <span><strong>Apple Intelligence</strong> for the tidy pass and Assist (iPhone 15 Pro or newer)</span>
+            <span><strong>iPhone or iPad</strong> running <strong>iOS 26</strong> / <strong>iPadOS 26</strong> or newer</span>
+            <span><strong>Apple Intelligence</strong> for the tidy pass and Assist (iPhone 15 Pro or newer; iPad with M1 / A17 Pro or later)</span>
             <span><strong>~460 MB</strong> of disk for the speech model</span>
         </p>
-        <p class="table-footnote">Transcription runs locally on the Neural Engine and works on any iOS 26 iPhone. The keyboard needs Allow Full Access (Settings → General → Keyboard → Keyboards → Dictator) before its mic keys work, because that's what lets it hand off to the app to record — it doesn't transmit anything off the phone. iPad isn't supported today.</p>
+        <p class="table-footnote">Transcription runs locally on the Neural Engine and works on any iOS 26 iPhone or iPad. The keyboard needs Allow Full Access (Settings → General → Keyboard → Keyboards → Dictator) before its mic keys work, because that's what lets it hand off to the app to record — it doesn't transmit anything off the device.</p>
     </section>
 
     <section class="final-cta platform-mac" aria-label="Download for Mac">
@@ -2312,12 +2321,12 @@
 
     <section class="final-cta platform-ios" aria-label="Download on the App Store">
         <h2>Try it</h2>
-        <p>On-device dictation and Assist for iPhone. Everything stays on the phone.</p>
+        <p>On-device dictation, Assist and a journal for iPhone and iPad. Everything stays on the device.</p>
         <div class="download-row" style="justify-content: center;">
             <div class="download-col" style="align-items: center;">
                 <a class="app-store-badge"
-                   href="https://apps.apple.com/app/dictator-voice-typing/id6772823676"
-                   aria-label="Download Dictator for iPhone on the App Store">
+                   href="https://apps.apple.com/app/dictator-offline-voice-to-text/id6772823676"
+                   aria-label="Download Dictator for iPhone and iPad on the App Store">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 52" role="img" aria-hidden="true" focusable="false">
                         <rect x="0" y="0" width="156" height="52" rx="9" ry="9" fill="#000"/>
                         <rect x="0.5" y="0.5" width="155" height="51" rx="8.5" ry="8.5" fill="none" stroke="#a6a6a6" stroke-width="1"/>
@@ -2326,7 +2335,7 @@
                         <text x="42" y="38" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.1">App Store</text>
                     </svg>
                 </a>
-                <span class="col-meta">iPhone · iOS 26+</span>
+                <span class="col-meta">iPhone &amp; iPad · iOS 26+</span>
             </div>
         </div>
     </section>
