@@ -267,6 +267,7 @@ private struct MicTestCard: View {
         switch state.settings.transcriptionEngine {
         case .whisper: return "Whisper"
         case .parakeet: return "Parakeet"
+        case .cohere: return "Cohere"
         }
     }
 
@@ -314,16 +315,7 @@ private struct MicTestCard: View {
 
     private func runTranscription(samples: [Float]) async {
         let settings = state.settings
-        let engine: any ASREngine
-        let modelID: String
-        switch settings.transcriptionEngine {
-        case .whisper:
-            engine = TranscriptionServiceHolder.shared
-            modelID = settings.whisperModelID
-        case .parakeet:
-            engine = ParakeetServiceHolder.shared
-            modelID = settings.parakeetModelID
-        }
+        let (engine, modelID) = settings.activeASR
         do {
             try await engine.ensureLoaded(modelID: modelID)
             let text = try await engine.transcribe(samples: samples, modelID: modelID)

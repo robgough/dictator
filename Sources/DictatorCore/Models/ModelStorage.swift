@@ -25,6 +25,12 @@ enum ModelStorage {
         return dir
     }
 
+    static func cohereRoot() -> URL {
+        let dir = root().appendingPathComponent("cohere", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     /// Snapshot directory for a downloaded LLM: `<llmRoot>/models/<repoID>/`.
     /// `HubApi(downloadBase:)` writes this layout, `ModelManager` reads it to
     /// drive the download UI, and `MLXLLMService` loads directly from it so

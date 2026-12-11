@@ -186,8 +186,6 @@ final class Pipeline {
 
     private var settings: DictatorSettings
     private let recorder = AudioRecorder()
-    private let whisper = TranscriptionServiceHolder.shared
-    private let parakeet = ParakeetServiceHolder.shared
     private let injector = TextInjector()
     private let audioInterrupter = AudioInterrupter()
 
@@ -203,12 +201,7 @@ final class Pipeline {
     /// (dictation and assistant) go through here so a single switch carries
     /// the engine choice everywhere.
     private var activeASR: (engine: any ASREngine, modelID: String) {
-        switch settings.transcriptionEngine {
-        case .whisper:
-            return (whisper, settings.whisperModelID)
-        case .parakeet:
-            return (parakeet, settings.parakeetModelID)
-        }
+        settings.activeASR
     }
 
     /// Compute a per-recording transcribe budget: 60-second floor plus
@@ -517,13 +510,13 @@ final class Pipeline {
 
         // HUD preview — for dictation and the Assistant instruction alike (a
         // live draft of what you're saying; the well shows in both flows).
-        // Parakeet-only (Whisper is too slow to re-transcribe a growing buffer
-        // every second). When enabled we periodically snapshot the recorder's
+        // Parakeet and Cohere Nano only (Whisper and Cohere 2.0 are too slow to
+        // re-transcribe a growing buffer every second). When enabled we periodically snapshot the recorder's
         // buffer and run the same offline transcribe path the final result uses
         // — no streaming-config edge cases, and the preview quality matches
         // what the user will eventually see.
         if settings.realtimeInterimEnabled,
-           settings.transcriptionEngine == .parakeet {
+           settings.activeASRSupportsInterim {
             startInterimSnapshots()
         }
     }
@@ -541,7 +534,7 @@ final class Pipeline {
     private static let interimMinSamples: Int = Int(16_000 * 0.4)
 
     private func startInterimSnapshots() {
-        let modelID = settings.parakeetModelID
+        let asr = settings.activeASR
         interimSnapshotTask = Task { @MainActor [weak self] in
             // First grace period before we even try — gives the user time to
             // get a syllable or two out before we look at the buffer.
@@ -551,9 +544,9 @@ final class Pipeline {
                 let snapshot = self.recorder.snapshotResampled16k()
                 if snapshot.count >= Self.interimMinSamples {
                     do {
-                        let text = try await self.parakeet.transcribe(
+                        let text = try await asr.engine.transcribe(
                             samples: snapshot,
-                            modelID: modelID
+                            modelID: asr.modelID
                         )
                         guard !Task.isCancelled,
                               case .recording(let level, let kind, _) = self.state else { return }

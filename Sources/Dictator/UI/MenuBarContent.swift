@@ -177,6 +177,8 @@ struct MenuBarContent: View {
             return !ModelCatalog.parakeetModels.contains { modelManager.parakeetStates[$0.id] == .ready }
         case .whisper:
             return !ModelCatalog.whisperModels.contains { modelManager.whisperStates[$0.id] == .ready }
+        case .cohere:
+            return !ModelCatalog.cohereModels.contains { modelManager.cohereStates[$0.id] == .ready }
         }
     }
 

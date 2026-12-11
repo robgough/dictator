@@ -116,6 +116,17 @@ struct ParakeetModel: Identifiable, Hashable, Sendable {
     let note: String
 }
 
+/// Catalogue entry for a Cohere Transcribe variant. The `id` is FluidAudio's
+/// `CohereAsrConfig.Model` raw value with a prefix, and the on-disk
+/// subdirectory under `ModelStorage.cohereRoot()`.
+struct CohereModel: Identifiable, Hashable, Sendable {
+    let id: String
+    let displayName: String
+    let approxSizeMB: Int
+    let approxRAMMB: Int
+    let note: String
+}
+
 /// Catalogue entry for a speaker-diarization engine. Two ship: FluidAudio's
 /// offline pipeline (pyannote community-1 segmentation + WeSpeaker embeddings,
 /// clustered) and NVIDIA's Nemotron 3 Diarization (end-to-end, no clustering).
@@ -154,6 +165,21 @@ enum ModelCatalog {
         .init(id: "parakeet-ultra", displayName: "Parakeet Ultra", approxSizeMB: 615, approxRAMMB: 750, note: "Recommended. A more accurate retrain of v3 — same 25 languages and speed."),
         .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT v3", approxSizeMB: 475, approxRAMMB: 700, note: "Multilingual — 25 European languages. ~60–70× realtime on Apple Silicon."),
         .init(id: "parakeet-tdt-0.6b-v2", displayName: "Parakeet TDT v2", approxSizeMB: 475, approxRAMMB: 700, note: "English-only, slightly better English WER than v3."),
+    ]
+
+    /// Cohere Transcribe 2.0 Nano (Apache 2.0, FluidAudio 0.18.6). Measured
+    /// against Parakeet Ultra in scratch/cohere-transcribe-check (600
+    /// LibriSpeech utterances, M5 Pro): level with Ultra (ties on test-clean, a
+    /// within-noise edge on test-other) at ~2× Ultra's latency, still ~0.2 s
+    /// for 10 s of audio. 14 languages.
+    ///
+    /// The full 2.0 was measured and deliberately left out: the only model
+    /// clearly ahead of Ultra (~25% fewer errors on test-other), but ~1.1–1.8 s
+    /// per 5–30 s dictation (a fixed 35 s encoder window, so short clips
+    /// aren't cheaper), too slow for the live preview, and a 4 GB download
+    /// holding ~4 GB resident.
+    static let cohereModels: [CohereModel] = [
+        .init(id: "cohere-transcribe-2.0-nano", displayName: "Cohere Transcribe 2 Nano", approxSizeMB: 530, approxRAMMB: 550, note: "About as accurate as Parakeet, in 14 languages. The first load takes about 20 seconds."),
     ]
 
     /// Speaker diarization. The ids are Dictator-side labels (FluidAudio takes
@@ -286,6 +312,7 @@ enum ModelCatalog {
     /// By id, like `defaultLLM`: the list is ordered for display and an
     /// index silently pointing at the wrong model is easy to miss.
     static let defaultParakeet     = parakeet(id: "parakeet-ultra") ?? parakeetModels[0]
+    static let defaultCohere       = cohere(id: "cohere-transcribe-2.0-nano") ?? cohereModels[0]
     /// Looked up by id rather than by index — the list gets reordered whenever
     /// a generation lands, and an index silently pointing at the wrong model is
     /// exactly the kind of bug nobody notices until a user reports it.
@@ -312,6 +339,7 @@ enum ModelCatalog {
 
     static func whisper(id: String) -> WhisperModel? { whisperModels.first { $0.id == id } }
     static func parakeet(id: String) -> ParakeetModel? { parakeetModels.first { $0.id == id } }
+    static func cohere(id: String) -> CohereModel? { cohereModels.first { $0.id == id } }
     static func llm(id: String) -> LLMModel? { llmModels.first { $0.id == id } }
     static func diarization(id: String) -> DiarizationModel? { diarizationModels.first { $0.id == id } }
 

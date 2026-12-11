@@ -38,3 +38,10 @@ enum AppleFoundationLLMServiceHolder {
 enum ParakeetServiceHolder {
     static let shared = ParakeetService()
 }
+
+/// Cohere Transcribe 2.0 Nano (FluidAudio, Apple Neural Engine) transcription
+/// engine. Dictation only — Meetings needs Parakeet's word timings.
+@MainActor
+enum CohereServiceHolder {
+    static let shared = CohereService()
+}

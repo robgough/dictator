@@ -13,7 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-_No changes yet._
+- A new transcription model in Settings → Models: Cohere Transcribe 2 Nano, about as accurate as Parakeet, in 14 languages. The first time it loads takes about 20 seconds; after that it is ready almost instantly.
 
 ## v2026.10.0 — 2026-10-28
 

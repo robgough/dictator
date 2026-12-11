@@ -217,6 +217,10 @@ struct ModeEditorSheet: View {
             SectionFootnote("Translation needs a language model (see Models). Right now the dictation will be delivered as spoken.")
         } else if state.settings.transcriptionEngine == .parakeet, !mode.spokenLanguage.isParakeetSupported {
             SectionFootnote("Parakeet doesn't handle \(mode.spokenLanguage.label). Switch to Whisper in Models, or this mode will transcribe poorly.")
+        } else if state.settings.transcriptionEngine == .cohere,
+                  mode.spokenLanguage != .auto,
+                  CohereService.cohereLanguage(mode.spokenLanguage) == nil {
+            SectionFootnote("Cohere doesn't handle \(mode.spokenLanguage.label). Switch to Parakeet or Whisper in Models, or this mode will transcribe poorly.")
         } else if mode.translationTarget != nil {
             SectionFootnote("Dictate in \(mode.spokenLanguage == .auto ? "any language" : mode.spokenLanguage.label), get \(mode.outputLanguage.label).")
         } else {

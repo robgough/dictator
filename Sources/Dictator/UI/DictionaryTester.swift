@@ -42,8 +42,6 @@ final class DictionaryTester {
     private(set) var lastError: String?
 
     private let recorder = AudioRecorder()
-    private let whisper = TranscriptionServiceHolder.shared
-    private let parakeet = ParakeetServiceHolder.shared
 
     /// Auto-stop timer — long-press-or-talk UX would be nicer but click-
     /// to-start with a hard timeout is simpler to implement and matches
@@ -166,12 +164,7 @@ final class DictionaryTester {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let settings = AppState.shared.settings
-            let asr: (engine: any ASREngine, modelID: String) = {
-                switch settings.transcriptionEngine {
-                case .whisper: return (self.whisper, settings.whisperModelID)
-                case .parakeet: return (self.parakeet, settings.parakeetModelID)
-                }
-            }()
+            let asr = settings.activeASR
             do {
                 let raw = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID)
                 // Whisper and Parakeet are sentence-aware and routinely

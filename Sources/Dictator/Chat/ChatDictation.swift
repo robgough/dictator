@@ -107,16 +107,7 @@ final class ChatDictation {
 
     private func transcribe(_ samples: [Float]) async {
         let settings = AppState.shared.settings
-        let engine: any ASREngine
-        let modelID: String
-        switch settings.transcriptionEngine {
-        case .whisper:
-            engine = TranscriptionServiceHolder.shared
-            modelID = settings.whisperModelID
-        case .parakeet:
-            engine = ParakeetServiceHolder.shared
-            modelID = settings.parakeetModelID
-        }
+        let (engine, modelID) = settings.activeASR
 
         do {
             try await engine.ensureLoaded(modelID: modelID)

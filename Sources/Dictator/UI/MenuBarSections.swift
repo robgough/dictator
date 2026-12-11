@@ -230,8 +230,6 @@ struct MenuModelsSection: View {
     @State private var manager = ModelManager.shared
     @State private var upgrade = LegacyModelUpgrade.shared
     private let mlx = MLXLLMServiceHolder.shared
-    private let parakeet = ParakeetServiceHolder.shared
-    private let whisper = TranscriptionServiceHolder.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -262,21 +260,11 @@ struct MenuModelsSection: View {
 
     private var transcriptionRow: some View {
         let settings = state.settings
-        let (id, name, service): (String, String, any ASREngine) = switch settings.transcriptionEngine {
-        case .parakeet:
-            (settings.parakeetModelID,
-             ModelCatalog.parakeet(id: settings.parakeetModelID)?.displayName ?? settings.parakeetModelID,
-             parakeet)
-        case .whisper:
-            (settings.whisperModelID,
-             ModelCatalog.whisper(id: settings.whisperModelID)?.displayName ?? settings.whisperModelID,
-             whisper)
-        }
-        let states = settings.transcriptionEngine == .parakeet ? manager.parakeetStates : manager.whisperStates
-        return row(icon: "waveform", name: name,
+        let (service, id) = settings.activeASR
+        return row(icon: "waveform", name: settings.activeASRDisplayName,
                    status: status(loaded: service.currentModelID == id,
                                   loading: service.isLoading,
-                                  download: states[id]))
+                                  download: manager.activeASRState(settings)))
     }
 
     @ViewBuilder

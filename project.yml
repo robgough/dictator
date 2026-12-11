@@ -109,9 +109,13 @@ packages:
   # (`Nemotron3Diarizer`, 0.17.0; 0.17.2 fixed a first-prediction crash on
   # M5/macOS 27; 0.17.4 fixed the M3 ANE compile) and Parakeet Ultra
   # (`AsrModelVersion.ultra`, 0.17.3). Its Float16 code is why ARCHS is arm64.
+  # 0.18.6 is the floor for Cohere Transcribe 2.0 / 2.0 Nano (`CoherePipeline`
+  # with `CohereAsrConfig.Model.transcribe2*`). scratch/cohere-transcribe-check
+  # benchmarks them and its BumpCheck target proves installed Parakeet and
+  # diarizer folders still load offline under it (no re-download on update).
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    exactVersion: 0.17.4
+    exactVersion: 0.18.6
   # Sparkle drives in-app auto-updates. The appcast feed at SUFeedURL is
   # served from GitHub Pages (docs/appcast.xml) and is signed per-release
   # with an EdDSA key — public key in Info.plist, private key only in CI.

@@ -29,6 +29,7 @@ final class ModelManager {
 
     private(set) var whisperStates: [String: ModelDownloadState] = [:]
     private(set) var parakeetStates: [String: ModelDownloadState] = [:]
+    private(set) var cohereStates: [String: ModelDownloadState] = [:]
     private(set) var llmStates: [String: ModelDownloadState] = [:]
     private(set) var diarizationStates: [String: ModelDownloadState] = [:]
 
@@ -36,6 +37,7 @@ final class ModelManager {
     /// Verify button — purely for UX, not used for any logic.
     private(set) var verifyingWhisper: Set<String> = []
     private(set) var verifyingParakeet: Set<String> = []
+    private(set) var verifyingCohere: Set<String> = []
     private(set) var verifyingLLM: Set<String> = []
     private(set) var verifyingDiarization: Set<String> = []
 
@@ -44,6 +46,7 @@ final class ModelManager {
     // the Download button.
     private var whisperTasks: [String: Task<Void, Never>] = [:]
     private var parakeetTasks: [String: Task<Void, Never>] = [:]
+    private var cohereTasks: [String: Task<Void, Never>] = [:]
     private var llmTasks: [String: Task<Void, Never>] = [:]
     private var diarizationTasks: [String: Task<Void, Never>] = [:]
 
@@ -62,6 +65,9 @@ final class ModelManager {
         }
         for m in ModelCatalog.parakeetModels where parakeetTasks[m.id] == nil {
             parakeetStates[m.id] = diskState(forParakeet: m.id)
+        }
+        for m in ModelCatalog.cohereModels where cohereTasks[m.id] == nil {
+            cohereStates[m.id] = diskState(forCohere: m.id)
         }
         for m in ModelCatalog.llmModels where llmTasks[m.id] == nil {
             llmStates[m.id] = diskState(forLLM: m.id, expectedMB: m.approxSizeMB)
@@ -98,6 +104,13 @@ final class ModelManager {
     /// `.notDownloaded`, never a stale "Resume — 42%" hint that misleads.
     private func diskState(forParakeet id: String) -> ModelDownloadState {
         ParakeetService.modelsExist(id: id) ? .ready : .notDownloaded
+    }
+
+    /// Cohere: FluidAudio's downloader resumes `.partial` files itself and
+    /// `modelsExist` only counts bundles Core ML can load, so like Parakeet
+    /// the row is `.ready` or `.notDownloaded`.
+    private func diskState(forCohere id: String) -> ModelDownloadState {
+        CohereService.modelsExist(id: id) ? .ready : .notDownloaded
     }
 
     /// Diarization bundle is atomic the same way FluidAudio's Parakeet
@@ -233,6 +246,36 @@ final class ModelManager {
         }
     }
 
+    /// Fire-and-forget Cohere download. Mirrors the Parakeet variant.
+    func downloadCohere(_ id: String, using service: CohereService) {
+        guard cohereTasks[id] == nil else { return }
+        cohereStates[id] = .preparingDownload
+        cohereTasks[id] = Task { [weak self] in
+            do {
+                try await service.download(modelID: id) { [weak self] progress in
+                    guard let self else { return }
+                    switch self.cohereStates[id] {
+                    case .preparingDownload, .downloading:
+                        self.cohereStates[id] = .downloading(progress)
+                    default:
+                        break
+                    }
+                }
+                guard let self else { return }
+                self.cohereStates[id] = Task.isCancelled ? self.diskState(forCohere: id) : .ready
+            } catch is CancellationError {
+                self?.cohereStates[id] = self?.diskState(forCohere: id) ?? .notDownloaded
+            } catch {
+                if Task.isCancelled {
+                    self?.cohereStates[id] = self?.diskState(forCohere: id) ?? .notDownloaded
+                } else {
+                    self?.cohereStates[id] = .failed(error.localizedDescription)
+                }
+            }
+            self?.cohereTasks[id] = nil
+        }
+    }
+
     /// Fire-and-forget diarization download. Mirrors the Parakeet variant.
     func downloadDiarization(_ id: String, using service: DiarizerService) {
         guard diarizationTasks[id] == nil else { return }
@@ -342,6 +385,12 @@ final class ModelManager {
         parakeetStates[id] = diskState(forParakeet: id)
     }
 
+    func cancelCohereDownload(_ id: String) {
+        cohereTasks[id]?.cancel()
+        cohereTasks[id] = nil
+        cohereStates[id] = diskState(forCohere: id)
+    }
+
     func cancelDiarizationDownload(_ id: String) {
         diarizationTasks[id]?.cancel()
         diarizationTasks[id] = nil
@@ -394,6 +443,16 @@ final class ModelManager {
         }
     }
 
+    func verifyCohere(_ id: String, using service: CohereService) async {
+        verifyingCohere.insert(id)
+        defer { verifyingCohere.remove(id) }
+        do {
+            try await service.ensureLoaded(modelID: id)
+        } catch {
+            cohereStates[id] = .failed("Verification failed: \(error.localizedDescription)")
+        }
+    }
+
     func verifyDiarization(_ id: String, using service: DiarizerService) async {
         verifyingDiarization.insert(id)
         defer { verifyingDiarization.remove(id) }
@@ -418,6 +477,10 @@ final class ModelManager {
     }
 
     func unloadParakeet(_ id: String, using service: ParakeetService) {
+        service.unload(modelID: id)
+    }
+
+    func unloadCohere(_ id: String, using service: CohereService) {
         service.unload(modelID: id)
     }
 
@@ -453,6 +516,15 @@ final class ModelManager {
         let dir = ParakeetService.storageURL(forID: id)
         let removed = removeDirectory(at: dir)
         parakeetStates[id] = .notDownloaded
+        return removed
+    }
+
+    /// Unload (if loaded) and remove a Cohere model's `<cohereRoot>/<id>/`.
+    @discardableResult
+    func removeCohere(_ id: String, using service: CohereService) -> Bool {
+        service.unload(modelID: id)
+        let removed = removeDirectory(at: CohereService.storageURL(forID: id))
+        cohereStates[id] = .notDownloaded
         return removed
     }
 

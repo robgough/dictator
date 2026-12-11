@@ -53,6 +53,7 @@ private struct TranscriptionModelsPane: View {
     @State private var manager = ModelManager.shared
     @State private var transcription = TranscriptionServiceHolder.shared
     @State private var parakeet = ParakeetServiceHolder.shared
+    @State private var cohere = CohereServiceHolder.shared
     /// Set when the user tries to switch to an engine that has no installed
     /// models. We refuse the switch (keeps `settings.transcriptionEngine`
     /// pointing at a usable engine) and pop an alert directing them to the
@@ -65,6 +66,16 @@ private struct TranscriptionModelsPane: View {
             return ModelCatalog.whisperModels.contains { manager.whisperStates[$0.id] == .ready }
         case .parakeet:
             return ModelCatalog.parakeetModels.contains { manager.parakeetStates[$0.id] == .ready }
+        case .cohere:
+            return ModelCatalog.cohereModels.contains { manager.cohereStates[$0.id] == .ready }
+        }
+    }
+
+    private func engineName(_ engine: TranscriptionEngine) -> String {
+        switch engine {
+        case .whisper: return "Whisper"
+        case .parakeet: return "Parakeet"
+        case .cohere: return "Cohere"
         }
     }
 
@@ -82,21 +93,31 @@ private struct TranscriptionModelsPane: View {
                             engineSwitchBlocked = newValue
                             return
                         }
+                        // The remembered Cohere pick may be one that isn't
+                        // installed (the default is Nano; the user may only
+                        // have 2.0) — land on one that is rather than
+                        // silently downloading on the next dictation.
+                        if newValue == .cohere,
+                           manager.cohereStates[s.settings.cohereModelID] != .ready,
+                           let ready = ModelCatalog.cohereModels.first(where: { manager.cohereStates[$0.id] == .ready }) {
+                            s.settings.cohereModelID = ready.id
+                        }
                         s.settings.transcriptionEngine = newValue
                         state.save()
                     }
                 )) {
-                    Text("Parakeet (FluidAudio)").tag(TranscriptionEngine.parakeet)
-                    Text("Whisper (WhisperKit)").tag(TranscriptionEngine.whisper)
+                    Text("Parakeet").tag(TranscriptionEngine.parakeet)
+                    Text("Cohere").tag(TranscriptionEngine.cohere)
+                    Text("Whisper").tag(TranscriptionEngine.whisper)
                 }
                 .pickerStyle(.segmented)
             } header: {
                 Text("Transcription engine")
             } footer: {
-                SectionFootnote("Parakeet runs on the Neural Engine and is much faster; Whisper is the fallback.")
+                SectionFootnote("Parakeet and Cohere run on the Neural Engine; Whisper is the fallback.")
             }
             .alert(
-                "No \(engineSwitchBlocked == .parakeet ? "Parakeet" : "Whisper") models installed",
+                "No \(engineSwitchBlocked.map(engineName) ?? "") models installed",
                 isPresented: Binding(
                     get: { engineSwitchBlocked != nil },
                     set: { if !$0 { engineSwitchBlocked = nil } }
@@ -105,7 +126,7 @@ private struct TranscriptionModelsPane: View {
             ) { _ in
                 Button("OK", role: .cancel) { engineSwitchBlocked = nil }
             } message: { engine in
-                Text("Download a \(engine == .parakeet ? "Parakeet" : "Whisper") model from the section below before switching engines.")
+                Text("Download a \(engineName(engine)) model from the section below before switching engines.")
             }
 
             Section {
@@ -116,11 +137,11 @@ private struct TranscriptionModelsPane: View {
                         state.save()
                     }
                 ))
-                .disabled(s.settings.transcriptionEngine != .parakeet)
+                .disabled(!s.settings.activeASRSupportsInterim)
                 .help("Streams a draft transcript into the HUD while you hold the hotkey. The final output is unchanged.")
             } footer: {
-                if s.settings.transcriptionEngine != .parakeet {
-                    SectionFootnote("Parakeet only.")
+                if !s.settings.activeASRSupportsInterim {
+                    SectionFootnote("Parakeet and Cohere only.")
                 }
             }
 
@@ -154,6 +175,41 @@ private struct TranscriptionModelsPane: View {
                         },
                         remove: {
                             manager.removeParakeet(model.id, using: ParakeetServiceHolder.shared)
+                        }
+                    )
+                }
+            }
+
+            Section("Cohere models") {
+                ForEach(ModelCatalog.cohereModels) { model in
+                    ModelRow(
+                        name: model.displayName,
+                        note: model.note,
+                        sizeMB: model.approxSizeMB,
+                        ramMB: model.approxRAMMB,
+                        state: manager.cohereStates[model.id] ?? .unknown,
+                        isActive: s.settings.transcriptionEngine == .cohere && s.settings.cohereModelID == model.id,
+                        isLoaded: cohere.currentModelID == model.id,
+                        isVerifying: manager.verifyingCohere.contains(model.id),
+                        select: {
+                            s.settings.cohereModelID = model.id
+                            s.settings.transcriptionEngine = .cohere
+                            state.save()
+                        },
+                        download: {
+                            manager.downloadCohere(model.id, using: CohereServiceHolder.shared)
+                        },
+                        cancel: {
+                            manager.cancelCohereDownload(model.id)
+                        },
+                        verify: {
+                            Task { await manager.verifyCohere(model.id, using: CohereServiceHolder.shared) }
+                        },
+                        unload: {
+                            manager.unloadCohere(model.id, using: CohereServiceHolder.shared)
+                        },
+                        remove: {
+                            manager.removeCohere(model.id, using: CohereServiceHolder.shared)
                         }
                     )
                 }
@@ -358,6 +414,8 @@ private struct MemoryModelsPane: View {
             total += ModelCatalog.whisper(id: settings.whisperModelID)?.approxRAMMB ?? 0
         case .parakeet:
             total += ModelCatalog.parakeet(id: settings.parakeetModelID)?.approxRAMMB ?? 0
+        case .cohere:
+            total += ModelCatalog.cohere(id: settings.cohereModelID)?.approxRAMMB ?? 0
         }
         if settings.llmEngine == .mlx {
             total += ModelCatalog.llm(id: settings.llmModelID)?.approxRAMMB ?? 0

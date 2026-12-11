@@ -142,6 +142,10 @@ struct DictatorSettings: Codable, Equatable {
     var transcriptionEngine: TranscriptionEngine
     var whisperModelID: String
     var parakeetModelID: String
+    /// Selected Cohere Transcribe variant, used when `transcriptionEngine` is
+    /// `.cohere`. Defaulted here rather than threaded through the memberwise
+    /// init: nothing constructs settings with a non-default value.
+    var cohereModelID: String = ModelCatalog.defaultCohere.id
     /// Show a draft, two-tier transcript in the HUD while the user holds the
     /// hotkey. Parakeet-only — runs FluidAudio's sliding-window streamer
     /// alongside the recorder so the user sees roughly what's being captured.
@@ -447,6 +451,7 @@ struct DictatorSettings: Codable, Equatable {
         self.transcriptionEngine = try c.decodeIfPresent(TranscriptionEngine.self, forKey: .transcriptionEngine) ?? d.transcriptionEngine
         self.whisperModelID     = try c.decodeIfPresent(String.self,      forKey: .whisperModelID)     ?? d.whisperModelID
         self.parakeetModelID    = try c.decodeIfPresent(String.self,      forKey: .parakeetModelID)    ?? d.parakeetModelID
+        self.cohereModelID      = try c.decodeIfPresent(String.self,      forKey: .cohereModelID)      ?? d.cohereModelID
         self.realtimeInterimEnabled = try c.decodeIfPresent(Bool.self,    forKey: .realtimeInterimEnabled) ?? d.realtimeInterimEnabled
         let decodedLLMID        = try c.decodeIfPresent(String.self,      forKey: .llmModelID)         ?? d.llmModelID
         self.llmModelID         = decodedLLMID == "none" ? d.llmModelID : decodedLLMID
@@ -1508,7 +1513,7 @@ struct DictatorSettings: Codable, Equatable {
     /// every persisted key in one place — `syncedKeys` and `localKeys`
     /// below partition this set for the two-file layout.
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case transcriptionEngine, whisperModelID, parakeetModelID
+        case transcriptionEngine, whisperModelID, parakeetModelID, cohereModelID
         case realtimeInterimEnabled
         case llmEngine, llmModelID
         case pasteAutomatically, playSounds
@@ -1622,6 +1627,7 @@ struct DictatorSettings: Codable, Equatable {
         "transcriptionEngine",
         "whisperModelID",
         "parakeetModelID",
+        "cohereModelID",
         "realtimeInterimEnabled",
         "llmEngine",
         "llmModelID",

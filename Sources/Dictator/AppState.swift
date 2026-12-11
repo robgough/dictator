@@ -238,6 +238,11 @@ final class AppState {
             if manager.parakeetStates[id] == .ready {
                 Task { try? await ParakeetServiceHolder.shared.ensureLoaded(modelID: id) }
             }
+        case .cohere:
+            let id = settings.cohereModelID
+            if manager.cohereStates[id] == .ready {
+                Task { try? await CohereServiceHolder.shared.ensureLoaded(modelID: id) }
+            }
         }
         if settings.llmEngine == .mlx, manager.llmStates[settings.llmModelID] == .ready {
             Task { try? await MLXLLMServiceHolder.shared.ensureLoaded(modelID: settings.llmModelID) }

@@ -13,6 +13,7 @@ import Foundation
 enum TranscriptionEngine: String, Codable, Sendable, Hashable, CaseIterable {
     case whisper   // WhisperKit CoreML (Argmax)
     case parakeet  // Parakeet TDT via FluidAudio CoreML (Apple Neural Engine)
+    case cohere    // Cohere Transcribe 2.0 Nano via FluidAudio CoreML (Apple Neural Engine)
 }
 
 /// Which LLM backend the pipeline drives for the formatter / grammar / structure
