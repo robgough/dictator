@@ -448,7 +448,8 @@ struct DictatorSettings: Codable, Equatable {
         // are intentionally ignored — they're replaced by the addendum + override model.
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = DictatorSettings.defaults
-        self.transcriptionEngine = try c.decodeIfPresent(TranscriptionEngine.self, forKey: .transcriptionEngine) ?? d.transcriptionEngine
+        let engine = try c.decodeIfPresent(TranscriptionEngine.self, forKey: .transcriptionEngine) ?? d.transcriptionEngine
+        self.transcriptionEngine = engine == .cohere && !TranscriptionEngine.cohereEnabled ? .parakeet : engine
         self.whisperModelID     = try c.decodeIfPresent(String.self,      forKey: .whisperModelID)     ?? d.whisperModelID
         self.parakeetModelID    = try c.decodeIfPresent(String.self,      forKey: .parakeetModelID)    ?? d.parakeetModelID
         self.cohereModelID      = try c.decodeIfPresent(String.self,      forKey: .cohereModelID)      ?? d.cohereModelID

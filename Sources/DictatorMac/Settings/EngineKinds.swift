@@ -14,6 +14,20 @@ enum TranscriptionEngine: String, Codable, Sendable, Hashable, CaseIterable {
     case whisper   // WhisperKit CoreML (Argmax)
     case parakeet  // Parakeet TDT via FluidAudio CoreML (Apple Neural Engine)
     case cohere    // Cohere Transcribe 2.0 Nano via FluidAudio CoreML (Apple Neural Engine)
+
+    /// Cohere is parked: offered in local (Debug) builds only, never in a
+    /// release. It's level with Parakeet Ultra, not better, so it isn't worth
+    /// shipping yet (see `CohereService`). Release builds hide it from
+    /// Settings, and a saved `.cohere` (left by a local build — the per-Mac
+    /// settings file is shared between local and released copies) decodes as
+    /// `.parakeet`.
+    static var cohereEnabled: Bool {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }
 }
 
 /// Which LLM backend the pipeline drives for the formatter / grammar / structure
