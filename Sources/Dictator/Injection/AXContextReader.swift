@@ -17,6 +17,8 @@ enum AXContextReader {
     /// current line plus enough surrounding words to spot proper-noun
     /// evidence for the capitalisation call.
     static let joinBeforeCap = 256
+    /// Longest selection read back whole (a spelled word replaces one word).
+    static let maxSelectedChars = 80
     static let joinAfterCap = 64
 
     /// Caps for the term-mining sweep (press-time capture only). Much wider
@@ -205,7 +207,12 @@ enum AXContextReader {
         // place for the user's document content.
         NSLog("[Dictator] Context capture: %d chars before / %d chars after caret (selection length %d, %d document terms, %d placeholder chars dropped).",
               beforeText.count, after?.count ?? 0, selection.length, documentTerms.count, placeholderChars)
-        return (InsertionContext(textBefore: beforeText, textAfter: after ?? "", documentTerms: documentTerms),
+        // A short selection is read whole, for a spelled word to replace.
+        let selectedText = (1...maxSelectedChars).contains(selection.length)
+            ? string(of: element, location: selection.location, length: selection.length)
+            : nil
+        return (InsertionContext(textBefore: beforeText, textAfter: after ?? "", documentTerms: documentTerms,
+                                 selectedText: selectedText),
                 nil, placeholderChars)
     }
 

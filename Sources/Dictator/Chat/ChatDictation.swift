@@ -122,7 +122,7 @@ final class ChatDictation {
             // text bound for someone else's document, so there's no mode to
             // consult and no reason to make them type punctuation they could
             // say.
-            text = SpokenCues.apply(to: text)
+            text = SpokenCues.apply(to: text, options: .init(languages: settings.dictationLanguages), language: .auto)
             text = Vocabulary.apply(VocabularyStore.shared.entries, to: text)
             errorMessage = nil
             phase = .idle

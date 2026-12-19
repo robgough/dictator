@@ -381,6 +381,17 @@ final class Pipeline {
         var dictionaryCorrected: String?
         var tidied: String?
         var restructured: String?
+        /// The localised spoken-punctuation table this dictation uses ("Klammer
+        /// auf"), resolved once from the raw transcript so the post-LLM re-apply
+        /// in `finish` uses the same one. Nil means English cues only.
+        var cueLanguage: DictationLanguage?
+        /// A spelled-out word this dictation delivers instead of the passes
+        /// ("K-E-R-R-I-G-A-N" over a selected word). Its casing is final: the
+        /// joiner may space it but not re-case it.
+        var spelledWord: String?
+        /// The spelled word replaces a selected word, so it's pasted exactly:
+        /// the selection's own spaces and punctuation are still around it.
+        var spelledReplacesSelection = false
         /// Text surrounding the insertion point in the focused app, captured
         /// at hotkey press (when the mode opts in and AX can read it). Feeds
         /// the formatter pass as read-only terminology/style context. NOT
@@ -881,6 +892,35 @@ final class Pipeline {
             return
         }
 
+        // A word spelled out letter by letter replaces the selected word, or
+        // stands alone after "spell…". It skips every pass: there's nothing
+        // for a model to improve, and it would only add a full stop or
+        // "correct" the spelling the user just gave. The selection is read
+        // only for a dictation that is already a letter run, so ordinary
+        // dictations pay nothing.
+        if !inFlight.isJournal, settings.pasteAutomatically, SpelledWord.parse(trimmed) != nil {
+            let captured = await Task.detached(priority: .userInitiated) {
+                AXContextReader.captureDetailed(maxBefore: 32, maxAfter: 32)
+            }.value
+            let selection = captured.context?.selectedText
+            if let word = SpelledWord.resolve(trimmed, selection: selection) {
+                if Task.isCancelled { return }
+                inFlight.spelledWord = word
+                inFlight.spelledReplacesSelection = SpelledWord.isSingleWord(selection)
+                if let selection, SpelledWord.isSingleWord(selection), settings.learnFromCorrectionsEnabled {
+                    let heard = selection.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                    if heard.lowercased() != word.lowercased() {
+                        CorrectionSuggestionStore.shared.record(heard: heard, corrected: word,
+                                                                appBundleID: inFlight.appBundleID)
+                    }
+                }
+                NSLog("[Dictator] Spelled word: %d letters, %@.", word.count,
+                      SpelledWord.isSingleWord(selection) ? "replacing the selection" : "no selection")
+                await finish(text: word, warning: nil)
+                return
+            }
+        }
+
         // Deterministic spoken-cue substitution runs BEFORE the LLM so every
         // engine (including None) gets emoji + punctuation handling. Small
         // local models — especially Apple Foundation's ~3 B — are unreliable
@@ -891,7 +931,9 @@ final class Pipeline {
         // emojis, or only run currency substitution, etc.
         let cueOptions = spokenCuesOptions(for: currentMode)
         if cueOptions.anyEnabled {
-            trimmed = SpokenCues.apply(to: trimmed, options: cueOptions)
+            inFlight.cueLanguage = SpokenCues.cueLanguage(for: trimmed, spoken: currentMode.spokenLanguage,
+                                                          among: cueOptions.languages)
+            trimmed = SpokenCues.apply(to: trimmed, options: cueOptions, language: inFlight.cueLanguage)
         }
 
         // Fold in window-vision terms (captured concurrently with recording)
@@ -1918,7 +1960,8 @@ final class Pipeline {
             numbers: mode.numberCuesEnabled,
             times: mode.timeCuesEnabled,
             currency: mode.currencyCuesEnabled,
-            emojis: mode.emojiCuesEnabled
+            emojis: mode.emojiCuesEnabled,
+            languages: settings.dictationLanguages
         )
     }
 
@@ -1983,13 +2026,16 @@ final class Pipeline {
         // (Claude, Slack, …) where back-to-back dictations would otherwise mash.
         var text = text
         let cueOptions = spokenCuesOptions(for: currentMode)
-        if cueOptions.anyEnabled {
+        if cueOptions.anyEnabled, inFlight.spelledWord == nil {
             // Re-apply SpokenCues after the LLM pass. The formatter
             // prompt forbids it, but small local models still sometimes
             // revert substitutions — most visibly the unary "+44" being
             // rewritten back to "Plus 44". apply() is idempotent, so
-            // re-running on text that's already clean is a no-op.
-            text = SpokenCues.apply(to: text, options: cueOptions)
+            // re-running on text that's already clean is a no-op. A
+            // translation isn't what the user said, so it gets English cues
+            // only: a noun "Punkt" in a German translation must stay a word.
+            let cueLanguage = currentMode.translationTarget == nil ? inFlight.cueLanguage : nil
+            text = SpokenCues.apply(to: text, options: cueOptions, language: cueLanguage)
         }
         if cueOptions.emojis {
             // Strip LLM-introduced separators between adjacent emojis
@@ -2016,7 +2062,12 @@ final class Pipeline {
         // focused element doesn't expose ranged text).
         var joinContext: InsertionContext?
         var joinPlaceholderChars = 0
-        if currentMode.contextAwarenessEnabled && settings.pasteAutomatically && !inFlight.isJournal {
+        // A spelled word over a selection goes in exactly as it is: no join,
+        // no trailing space.
+        let pasteExactly = inFlight.spelledReplacesSelection
+        if pasteExactly {
+            // Nothing to adjust.
+        } else if currentMode.contextAwarenessEnabled && settings.pasteAutomatically && !inFlight.isJournal {
             let captured = await Task.detached(priority: .userInitiated) {
                 AXContextReader.captureDetailed(
                     maxBefore: AXContextReader.joinBeforeCap,
@@ -2034,13 +2085,16 @@ final class Pipeline {
         // capital, and it still appends a trailing space). Only a genuine
         // capture failure (`nil`: Accessibility missing, no focused element,
         // unreadable field, timeout) falls back to the length heuristic.
-        if let joinContext {
+        if pasteExactly {
+            NSLog("[Dictator] Join: spelled word replacing the selection — pasted as is.")
+        } else if let joinContext {
             let joined = InsertionJoiner.adjust(text, before: joinContext.textBefore, after: joinContext.textAfter)
             NSLog("[Dictator] Join: caret snapshot (%d/%d chars, %d placeholder chars dropped) in %@ — %@.",
                   joinContext.textBefore.count, joinContext.textAfter.count, joinPlaceholderChars,
                   inFlight.appBundleID ?? "an unknown app",
                   joined == text ? "no adjustment needed" : "adjusted")
             text = joined
+            if let word = inFlight.spelledWord { text = SpelledWord.restoringCase(of: word, in: text) }
         } else {
             NSLog("[Dictator] Join: no caret snapshot — context-free heuristics.")
             // The short-message relax (lowercase the first letter and drop the
@@ -2048,7 +2102,7 @@ final class Pipeline {
             // it only applies in the Messages style. Everywhere else a short
             // sentence in a terminal or browser is still a sentence — the
             // no-snapshot path used to lowercase "That looks like it solved it".
-            if currentMode.style == .messages {
+            if currentMode.style == .messages, inFlight.spelledWord == nil {
                 text = Self.relaxShortMessage(text)
             }
             // Not for a journal entry: there is no insertion point to flow on
@@ -2064,7 +2118,7 @@ final class Pipeline {
         // terminal/chat line, nothing after it). Lets back-to-back dictation
         // flow without manually typing a leading space. Idempotent with the
         // else-branch call above.
-        if currentMode.appendTrailingSpace, !inFlight.isJournal {
+        if currentMode.appendTrailingSpace, !inFlight.isJournal, !pasteExactly {
             text = Self.withTrailingSpace(text)
         }
         lastResult = text
@@ -2447,7 +2501,8 @@ final class Pipeline {
         // mode binding, so the substitution is always on here — disabling
         // it would silently swallow user-spoken punctuation in their
         // instruction with no surface to expose it.
-        instruction = SpokenCues.apply(to: instruction)
+        instruction = SpokenCues.apply(to: instruction, options: .init(languages: settings.dictationLanguages),
+                                       language: .auto)
 
         // Deterministic memory path. "Remember that I always sign off Cheers"
         // is an instruction to the app, not a writing task — and a small local

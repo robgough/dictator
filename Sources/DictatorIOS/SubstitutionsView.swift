@@ -24,7 +24,7 @@ struct SubstitutionsView: View {
                 Toggle("Currency", isOn: $currencyEnabled)
                 Toggle("Emoji names", isOn: $emojisEnabled)
             } footer: {
-                Text("Punctuation: \"comma\", \"new paragraph\", \"open quote\", \"em dash\", etc.\nNumbers: \"five plus three\" → \"5 + 3\", \"twenty-five\" → 25.\nTimes: \"ten thirty PM\" → \"10:30pm\", \"sixteen hundred hours\" → \"1600 hours\".\nCurrency: \"five dollars\" → \"$5\", \"twenty pounds\" → \"£20\".\nEmoji: \"fire emoji\" → 🔥, \"vulcan emoji\" → 🖖. Covers the full Unicode emoji set by name plus hundreds of curated aliases.")
+                Text("Punctuation: \"comma\", \"new paragraph\", \"open quote\", \"em dash\", etc. Also in most European languages, following Settings › Languages: \"Klammer auf\", \"virgule\", \"przecinek\".\nNumbers: \"five plus three\" → \"5 + 3\", \"twenty-five\" → 25.\nTimes: \"ten thirty PM\" → \"10:30pm\", \"sixteen hundred hours\" → \"1600 hours\".\nCurrency: \"five dollars\" → \"$5\", \"twenty pounds\" → \"£20\".\nEmoji: \"fire emoji\" → 🔥, \"vulcan emoji\" → 🖖. Covers the full Unicode emoji set by name plus hundreds of curated aliases.")
             }
         }
         .navigationTitle("Substitutions")

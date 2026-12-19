@@ -53,6 +53,8 @@ struct OnboardingSheet: View {
     /// Mirrors the persisted "onboarding done" flag. Flipped by both
     /// the natural completion path (step 4 → done) and the Skip button.
     @AppStorage(DictatorIOSSettings.onboardingCompletedKey) private var onboardingCompleted = false
+    @AppStorage(DictatorIOSSettings.dictationLanguagesKey) private var storedLanguages = ""
+    @State private var showingLanguages = false
     /// Mirrors the older keyboard-card flag so completing the sheet
     /// also hides that card (the sheet supersedes it).
     @AppStorage(DictatorIOSSettings.keyboardOnboardingDismissedKey) private var keyboardOnboardingDismissed = false
@@ -217,7 +219,7 @@ struct OnboardingSheet: View {
             // Body intentionally short — the per-variant detail copy
             // lives inside the inline picker rows below, where the user
             // is actually making the decision.
-            body: "Multilingual covers most users; English-only is a touch leaner if you'll never dictate in another language.",
+            body: "Say which languages you dictate in, then pick a model. English-only is a touch leaner if that’s all you speak.",
             ctaWhenActive: "Continue"
         ),
         Step(
@@ -635,7 +637,8 @@ struct OnboardingSheet: View {
         // Order the cards so the locale-recommended variant sits first
         // (and carries the "Recommended" badge in its detail copy).
         // English-locale phones get v2 on top; everyone else gets v3.
-        let recommendedID = DictatorIOSSettings.recommendedModelID()
+        let languages = DictatorIOSSettings.decodeLanguages(storedLanguages)
+        let recommendedID = DictatorIOSSettings.recommendedModelID(for: languages)
         let v3Card = ModelOption(
             id: "parakeet-tdt-0.6b-v3",
             title: "Parakeet (multilingual)",
@@ -655,6 +658,43 @@ struct OnboardingSheet: View {
         )
         let ordered: [ModelOption] = ((recommendedID == v2Card.id) ? [v2Card, v3Card] : [v3Card, v2Card]) + [ultraCard]
         VStack(spacing: 8) {
+            // Which languages first: it decides the recommendation below, and
+            // which language's spoken punctuation a dictation is matched to.
+            Button {
+                showingLanguages = true
+            } label: {
+                HStack {
+                    Label("Languages", systemImage: "globe")
+                        .font(.footnote.weight(.semibold))
+                    Spacer()
+                    Text(DictationLanguage.summary(of: languages))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(.tertiarySystemBackground)))
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showingLanguages) {
+                NavigationStack {
+                    DictationLanguagesView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showingLanguages = false }
+                            }
+                        }
+                }
+            }
+            .onChange(of: storedLanguages) { _, _ in
+                // English-only v2 can't hear anything else; follow the answer.
+                let wanted = DictatorIOSSettings.recommendedModelID(for: DictatorIOSSettings.decodeLanguages(storedLanguages))
+                if viewModel.selectedModelID == "parakeet-tdt-0.6b-v2", wanted != viewModel.selectedModelID {
+                    viewModel.selectModel(wanted)
+                }
+            }
             ForEach(ordered, id: \.id) { card in
                 modelOptionCard(
                     id: card.id,

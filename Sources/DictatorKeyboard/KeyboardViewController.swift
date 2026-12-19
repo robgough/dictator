@@ -595,6 +595,8 @@ final class KeyboardViewController: UIInputViewController {
         // Assist replacing a highlighted passage: it goes exactly where the
         // highlight was.
         if let selected = proxy.selectedText, !selected.isEmpty {
+            // A word spelled out over a selected word replaces it, cased like it.
+            let text = SpelledWord.resolve(text, selection: selected) ?? text
             proxy.insertText(text)
             lastDictation = nil
             return text

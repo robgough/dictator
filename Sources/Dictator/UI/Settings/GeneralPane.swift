@@ -108,6 +108,12 @@ struct GeneralPane: View {
             }
 
             Section {
+                DictationLanguagesRow()
+            } header: {
+                Text("Languages")
+            }
+
+            Section {
                 Toggle("Learn from my corrections", isOn: $s.settings.learnFromCorrectionsEnabled)
                     .onChange(of: s.settings.learnFromCorrectionsEnabled) { _, _ in state.save() }
                     .help("A few seconds after a dictation lands, Dictator re-reads the field to see which words you changed, and offers them as dictionary rules. Only the two words are kept.")

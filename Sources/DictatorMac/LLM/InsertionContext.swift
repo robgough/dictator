@@ -35,12 +35,18 @@ struct InsertionContext: Equatable, Sendable {
     /// vision option is off or read nothing. Surfaced only in
     /// `assistantPromptBlock`; the formatter never sees it.
     let screenContent: String
+    /// The selected text itself, when the selection is short (a word or two):
+    /// what a spelled-out word replaces (see `SpelledWord`). Nil with no
+    /// selection, or one too long to be a word.
+    let selectedText: String?
 
-    init(textBefore: String, textAfter: String, documentTerms: [String] = [], screenContent: String = "") {
+    init(textBefore: String, textAfter: String, documentTerms: [String] = [], screenContent: String = "",
+         selectedText: String? = nil) {
         self.textBefore = textBefore
         self.textAfter = textAfter
         self.documentTerms = documentTerms
         self.screenContent = screenContent
+        self.selectedText = selectedText
     }
 
     /// False when the field was empty around the caret. An empty-but-present

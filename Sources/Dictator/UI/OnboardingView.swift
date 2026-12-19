@@ -652,8 +652,19 @@ private struct ModelsStep: View {
         VStack(alignment: .leading, spacing: 14) {
             StepHeading(
                 title: "Download a transcription model",
-                detail: "Dictator needs at least one speech-to-text model on disk. Pick the variant that matches the language you'll be dictating in — you can change it later in Settings → Models."
+                detail: "Dictator needs at least one speech-to-text model on disk. Tell it which languages you dictate in, then pick a model — you can change both later in Settings."
             )
+
+            DictationLanguagesRow()
+                // v2 hears English only; anyone who just said they dictate in
+                // something else needs a multilingual model, and this is the
+                // step that downloads it.
+                .onChange(of: s.settings.dictationLanguages) { _, languages in
+                    if languages != [.english], s.settings.parakeetModelID == "parakeet-tdt-0.6b-v2" {
+                        s.settings.parakeetModelID = ModelCatalog.defaultParakeet.id
+                        state.save()
+                    }
+                }
 
             // Inline Parakeet variant picker. v3 covers 25 European languages
             // out of the box; v2 is English-only with slightly better English

@@ -27,6 +27,7 @@ struct SettingsView: View {
     @AppStorage(DictatorIOSSettings.foundationCleanupKey) private var foundationCleanupEnabled = false
     @AppStorage(DictatorIOSSettings.backgroundSessionMinutesKey) private var backgroundMinutes = 15
     @AppStorage(DictatorIOSSettings.privateCloudComputeKey) private var privateCloudEnabled = true
+    @AppStorage(DictatorIOSSettings.dictationLanguagesKey) private var storedLanguages = ""
 
     /// Snapshotted once on view appear — `SystemLanguageModel.default.availability`
     /// doesn't change during a session except via going to Settings to
@@ -173,6 +174,15 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink {
+                    DictationLanguagesView()
+                } label: {
+                    LabeledContent {
+                        Text(DictationLanguage.summary(of: DictatorIOSSettings.decodeLanguages(storedLanguages)))
+                    } label: {
+                        Label("Languages", systemImage: "globe")
+                    }
+                }
                 NavigationLink {
                     VocabularyView()
                 } label: {

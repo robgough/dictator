@@ -327,6 +327,14 @@ struct DictatorSettings: Codable, Equatable {
     /// its gain is set.
     var trimSilenceEnabled: Bool = true
 
+    /// The languages this user dictates in; empty means all of them. Asked at
+    /// onboarding. Today it only narrows which language's spoken punctuation
+    /// ("Klammer auf", "virgule") a dictation is matched to, so a short
+    /// dictation can't be mistaken for a language the user never speaks. A
+    /// mode's own spoken language, when set, still wins. Synced — it's about
+    /// the person, not the Mac.
+    var dictationLanguages: [DictationLanguage] = []
+
     /// Watch for words the user fixes by hand just after a dictation lands,
     /// and offer them as dictionary rules (see `CorrectionWatcher`). Off by
     /// default — it re-reads the focused field a few seconds after pasting,
@@ -549,6 +557,10 @@ struct DictatorSettings: Codable, Equatable {
         self.soundTheme = try c.decodeIfPresent(SoundTheme.self, forKey: .soundTheme) ?? d.soundTheme
         self.trimSilenceEnabled = try c.decodeIfPresent(Bool.self, forKey: .trimSilenceEnabled) ?? d.trimSilenceEnabled
         self.learnFromCorrectionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .learnFromCorrectionsEnabled) ?? d.learnFromCorrectionsEnabled
+        // Unknown codes (a language a newer build added) are dropped rather
+        // than failing the whole settings decode.
+        self.dictationLanguages = ((try? c.decodeIfPresent([String].self, forKey: .dictationLanguages)) ?? nil)?
+            .compactMap { DictationLanguage(rawValue: $0) }.filter { $0 != .auto } ?? d.dictationLanguages
         self.journalTriggerMode = try c.decodeIfPresent(TriggerMode.self, forKey: .journalTriggerMode) ?? d.journalTriggerMode
         self.journalPathTemplate = try c.decodeIfPresent(String.self, forKey: .journalPathTemplate) ?? d.journalPathTemplate
         self.journalHeaderTemplate = try c.decodeIfPresent(String.self, forKey: .journalHeaderTemplate) ?? d.journalHeaderTemplate
@@ -1538,6 +1550,7 @@ struct DictatorSettings: Codable, Equatable {
         case soundTheme
         case trimSilenceEnabled
         case learnFromCorrectionsEnabled
+        case dictationLanguages
         case journalTriggerMode, journalPathTemplate, journalHeaderTemplate
         case journalEntryTemplate, journalModeID
     }
@@ -1609,6 +1622,7 @@ struct DictatorSettings: Codable, Equatable {
         "scratchpadWidth",
         "soundTheme",
         "learnFromCorrectionsEnabled",
+        "dictationLanguages",
         "journalTriggerMode",
         "journalPathTemplate",
         "journalHeaderTemplate",

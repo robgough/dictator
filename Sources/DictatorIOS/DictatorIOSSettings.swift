@@ -17,6 +17,23 @@ enum DictatorIOSSettings {
     static let cueCurrencyKey    = "DictatorIOS.cues.currency"
     static let cueEmojisKey      = "DictatorIOS.cues.emojis"
 
+    /// The languages the user dictates in, as comma-separated codes ("de,fr");
+    /// empty means all. Narrows which language's spoken punctuation a
+    /// dictation is matched to. A string so `@AppStorage` can bind it.
+    static let dictationLanguagesKey = "DictatorIOS.dictationLanguages"
+
+    static func decodeLanguages(_ stored: String) -> [DictationLanguage] {
+        stored.split(separator: ",").compactMap { DictationLanguage(rawValue: String($0)) }.filter { $0 != .auto }
+    }
+
+    static func encodeLanguages(_ languages: [DictationLanguage]) -> String {
+        languages.map(\.rawValue).joined(separator: ",")
+    }
+
+    static var dictationLanguages: [DictationLanguage] {
+        decodeLanguages(UserDefaults.standard.string(forKey: dictationLanguagesKey) ?? "")
+    }
+
     /// Gates the optional Apple Foundation Models post-transcription
     /// cleanup pass. Defaults to ON when the device supports Apple
     /// Intelligence (the cleanup is genuinely useful for filler-heavy
@@ -90,6 +107,16 @@ enum DictatorIOSSettings {
         modelID == ultraModelID ? "615 MB" : "460 MB"
     }
 
+    /// The onboarding recommendation once the user has said which languages
+    /// they dictate in: English alone gets v2, anything else needs v3. Not
+    /// used for the registered default, which must not move under an install
+    /// that already downloaded against it.
+    @MainActor
+    static func recommendedModelID(for languages: [DictationLanguage]) -> String {
+        if languages.isEmpty { return recommendedModelID() }
+        return languages == [.english] ? "parakeet-tdt-0.6b-v2" : "parakeet-tdt-0.6b-v3"
+    }
+
     @MainActor
     static func recommendedModelID() -> String {
         // `Locale.preferredLanguages` returns BCP-47 tags like "en-GB"
@@ -138,7 +165,8 @@ enum DictatorIOSSettings {
             numbers: defaults.bool(forKey: cueNumbersKey),
             times: defaults.bool(forKey: cueTimesKey),
             currency: defaults.bool(forKey: cueCurrencyKey),
-            emojis: defaults.bool(forKey: cueEmojisKey)
+            emojis: defaults.bool(forKey: cueEmojisKey),
+            languages: dictationLanguages
         )
     }
 }

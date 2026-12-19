@@ -717,6 +717,9 @@ targets:
       # Spacing and capitals around an inserted dictation, shared with
       # the Mac's paste path.
       - path: Sources/DictatorCore/Pipeline/InsertionJoiner.swift
+      # A spelled-out word replacing the selected word: only the keyboard
+      # can see the selection.
+      - path: Sources/DictatorCore/Pipeline/SpelledWord.swift
     info:
       path: Sources/DictatorKeyboard/Info.plist
       properties:

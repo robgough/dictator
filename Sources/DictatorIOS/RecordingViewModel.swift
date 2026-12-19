@@ -509,7 +509,7 @@ final class RecordingViewModel {
             // handing to the foundation model, but skip the Vocabulary
             // pass — the user's vocab is for their dictation output,
             // not for transformation instructions.
-            let instruction = SpokenCues.apply(to: rawInstruction, options: DictatorIOSSettings.cueOptions)
+            let instruction = SpokenCues.apply(to: rawInstruction, options: DictatorIOSSettings.cueOptions, language: .auto)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !instruction.isEmpty else {
                 deliverKeyboardResult(text: nil, error: nil)
@@ -876,7 +876,15 @@ final class RecordingViewModel {
         // Nothing said. Don't hand an empty string to the Apple model —
         // it has nothing to tidy and can take seconds to say so.
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
-        var processed = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions)
+        // A spelled-out word. "Spell K-E-R-R-I-G-A-N" becomes the word here; a
+        // bare letter run is passed through untouched, because only the
+        // keyboard can see whether a word is selected for it to replace
+        // (`SpelledWord`). Neither goes near the cleanup model, which would
+        // only add a full stop or respell it.
+        if let parsed = SpelledWord.parse(raw) {
+            return parsed.prefixed ? SpelledWord.cased(parsed.letters, like: nil) : raw
+        }
+        var processed = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions, language: .auto)
         processed = Vocabulary.apply(VocabularyStore.shared.entries, to: processed)
         processed = SpokenCues.tidyDelivery(processed)
         if UserDefaults.standard.bool(forKey: DictatorIOSSettings.foundationCleanupKey) {
@@ -949,7 +957,7 @@ final class RecordingViewModel {
             if isAssist {
                 // Cues resolved, vocabulary skipped — it's an instruction,
                 // not words for the page. Same as the Scratchpad's Reword.
-                let instruction = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions)
+                let instruction = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions, language: .auto)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 let source = entryAssistSource
                 if !instruction.isEmpty, !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1224,7 +1232,7 @@ final class RecordingViewModel {
             // Resolve spoken cues in the instruction (so "comma" etc. read as
             // glyphs) but skip Vocabulary — that's for dictated output, not
             // transform instructions. Matches the Dictation assist path.
-            let instruction = SpokenCues.apply(to: rawInstruction, options: DictatorIOSSettings.cueOptions)
+            let instruction = SpokenCues.apply(to: rawInstruction, options: DictatorIOSSettings.cueOptions, language: .auto)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !instruction.isEmpty, !targetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 transcribingStartedAt = nil
@@ -1696,7 +1704,7 @@ final class RecordingViewModel {
             }
             let output: String
             if assist {
-                let instruction = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions)
+                let instruction = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions, language: .auto)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 let source = keyboardSourceText ?? ""
                 output = instruction.isEmpty

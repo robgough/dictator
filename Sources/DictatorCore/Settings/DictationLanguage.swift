@@ -131,3 +131,39 @@ public enum DictationLanguage: String, Codable, CaseIterable, Identifiable, Send
         }
     }
 }
+
+// MARK: - The languages a user dictates in
+
+extension DictationLanguage {
+    /// Languages offered when asking "which languages do you dictate in?",
+    /// English first and the rest alphabetical. Parakeet-only lists (iOS)
+    /// pass `parakeetOnly`.
+    public static func dictationChoices(parakeetOnly: Bool) -> [DictationLanguage] {
+        let rest = selectable
+            .filter { $0 != .english && (!parakeetOnly || $0.isParakeetSupported) }
+            .sorted { $0.label < $1.label }
+        return [.english] + rest
+    }
+
+    /// "All languages", "English and German", "English, German and 3 more".
+    public static func summary(of languages: [DictationLanguage]) -> String {
+        let names = languages.map(\.label)
+        switch names.count {
+        case 0: return "All languages"
+        case 1: return names[0]
+        case 2: return "\(names[0]) and \(names[1])"
+        case 3: return "\(names[0]), \(names[1]) and \(names[2])"
+        default: return "\(names[0]), \(names[1]) and \(names.count - 2) more"
+        }
+    }
+
+    /// Toggle one language in a "dictates in" list, keeping the list in
+    /// `choices` order. An empty list means all languages, so switching one on
+    /// from there starts a list of just that one.
+    public static func toggling(_ language: DictationLanguage, in languages: [DictationLanguage],
+                                choices: [DictationLanguage]) -> [DictationLanguage] {
+        var set = Set(languages)
+        if set.contains(language) { set.remove(language) } else { set.insert(language) }
+        return choices.filter(set.contains)
+    }
+}

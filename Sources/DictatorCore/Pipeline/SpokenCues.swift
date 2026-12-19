@@ -19,6 +19,10 @@ enum SpokenCues {
         var times: Bool = true
         var currency: Bool = true
         var emojis: Bool = true
+        /// The languages the user dictates in, which narrows the localised
+        /// cue table a dictation can be matched to (see
+        /// `cueLanguage(for:spoken:among:)`). Empty means all of them.
+        var languages: [DictationLanguage] = []
 
         static let all = Options()
         static let none = Options(
@@ -37,13 +41,26 @@ enum SpokenCues {
     /// others. Empty input returns empty. `cleanup` always runs because
     /// it's pure whitespace/punctuation normalisation and is idempotent
     /// on already-clean text.
-    static func apply(to text: String, options: Options = .all) -> String {
+    ///
+    /// `language` picks a localised cue table to run in front of the English
+    /// one (see `SpokenCuesLanguages.swift`): nil runs English cues only,
+    /// `.auto` detects the language from the text, anything else is taken as
+    /// given. Pass nil for text that isn't what the user said — a
+    /// translation, say — so a noun "Punkt" in it can't become a full stop.
+    static func apply(to text: String, options: Options = .all, language: DictationLanguage? = nil) -> String {
         guard !text.isEmpty else { return text }
         var s = text
         // Named cue phrases ("a question mark") come out before anything runs
         // and go back in at the end — see "Named cues" below.
         var liftedCues: [String] = []
         if options.punctuation { s = protectNamedCues(in: s, into: &liftedCues) }
+        if options.punctuation, let spoken = language,
+           let cueLanguage = cueLanguage(for: text, spoken: spoken, among: options.languages) {
+            s = applyLocalisedCues(to: s, language: cueLanguage, lifted: &liftedCues)
+            for companion in companionCueLanguages(of: cueLanguage, among: options.languages) {
+                s = applyLocalisedCues(to: s, language: companion, lifted: &liftedCues)
+            }
+        }
         if options.punctuation { s = applyMultiWordPunctuation(to: s) }
         if options.times       { s = applyTimes(to: s) }
         if options.numbers     { s = applyArithmetic(to: s) }
@@ -137,7 +154,7 @@ enum SpokenCues {
     private static let cueMarkEnd = "\u{E001}"
     private static let cueMarkUnit = "\u{E002}"
 
-    private static func placeholder(_ index: Int) -> String {
+    static func placeholder(_ index: Int) -> String {
         cueMark + String(repeating: cueMarkUnit, count: index + 1) + cueMarkEnd
     }
 
@@ -173,12 +190,14 @@ enum SpokenCues {
         s = s.replacing(/\bquestion[ \t]+mark\b/.ignoresCase(), with: "?")
         s = s.replacing(/\bexclamation[ \t]+(?:mark|point)\b/.ignoresCase(), with: "!")
         // Brackets and quotes. "open paren" / "open parenthesis" both work.
-        s = s.replacing(/\bopen[ \t]+paren(?:thesis)?\b/.ignoresCase(), with: "(")
-        s = s.replacing(/\bclose[ \t]+paren(?:thesis)?\b/.ignoresCase(), with: ")")
+        // Openers swallow the space after them and closers the space before,
+        // or "open paren maybe close paren" comes out as "( maybe )".
+        s = s.replacing(/\bopen[ \t]+paren(?:thesis)?\b[ \t]*/.ignoresCase(), with: "(")
+        s = s.replacing(/[ \t]*\bclose[ \t]+paren(?:thesis)?\b/.ignoresCase(), with: ")")
         // Typographic curly quotes — what people actually want when they
         // dictate quoted speech.
-        s = s.replacing(/\bopen[ \t]+quote\b/.ignoresCase(), with: "\u{201C}")
-        s = s.replacing(/\bclose[ \t]+quote\b/.ignoresCase(), with: "\u{201D}")
+        s = s.replacing(/\bopen[ \t]+quote\b[ \t]*/.ignoresCase(), with: "\u{201C}")
+        s = s.replacing(/[ \t]*\bclose[ \t]+quote\b/.ignoresCase(), with: "\u{201D}")
         // "full stop" is the British way of saying period; same outcome.
         s = s.replacing(/\bfull[ \t]+stop\b/.ignoresCase(), with: ".")
         // Typographic dash variants. Whisper may transcribe the spoken cue
@@ -193,10 +212,10 @@ enum SpokenCues {
         // Bracket / brace pairs. "open bracket" defaults to [ ] (square)
         // and "open brace" to { } (curly) — { } is the more common
         // alternative when people mean parens they say "paren".
-        s = s.replacing(/\bopen[ \t]+(?:square[ \t]+)?bracket\b/.ignoresCase(), with: "[")
-        s = s.replacing(/\bclose[ \t]+(?:square[ \t]+)?bracket\b/.ignoresCase(), with: "]")
-        s = s.replacing(/\bopen[ \t]+(?:curly[ \t]+)?brace\b/.ignoresCase(), with: "{")
-        s = s.replacing(/\bclose[ \t]+(?:curly[ \t]+)?brace\b/.ignoresCase(), with: "}")
+        s = s.replacing(/\bopen[ \t]+(?:square[ \t]+)?bracket\b[ \t]*/.ignoresCase(), with: "[")
+        s = s.replacing(/[ \t]*\bclose[ \t]+(?:square[ \t]+)?bracket\b/.ignoresCase(), with: "]")
+        s = s.replacing(/\bopen[ \t]+(?:curly[ \t]+)?brace\b[ \t]*/.ignoresCase(), with: "{")
+        s = s.replacing(/[ \t]*\bclose[ \t]+(?:curly[ \t]+)?brace\b/.ignoresCase(), with: "}")
         // Symbol-name cues. The "sign" / "symbol" qualifier is what makes
         // these safe — "at", "hash", "pound", "dollar" are all common
         // English words otherwise.
