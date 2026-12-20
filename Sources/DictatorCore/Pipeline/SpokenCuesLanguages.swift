@@ -386,14 +386,21 @@ extension SpokenCues {
     /// The formatter-prompt rule for `ambiguousCueWords`: which words to judge
     /// and how. Nil when the language has none, so no prompt grows a rule it
     /// can't use.
+    ///
+    /// `standalone` is for a prompt with no spoken-punctuation rule of its own
+    /// to point back to — the iOS tidy pass, which only removes fillers.
     static func ambiguousCuePromptRule(for language: DictationLanguage,
-                                       among languages: [DictationLanguage] = []) -> String? {
+                                       among languages: [DictationLanguage] = [],
+                                       standalone: Bool = false) -> String? {
         let words = ambiguousCueWords(for: language, among: languages)
         guard !words.isEmpty else { return nil }
         let list = words.map { "\"\($0.word)\" → \"\($0.mark)\"" }.joined(separator: " ; ")
         let name = language.label
+        let lead = standalone
+            ? "the speaker may say these \(name) words to dictate punctuation: \(list)."
+            : "rule 1 applies to these \(name) words too: \(list)."
         return """
-        SPOKEN PUNCTUATION IN \(name.uppercased()): rule 1 applies to these \(name) words too: \(list). \
+        SPOKEN PUNCTUATION IN \(name.uppercased()): \(lead) \
         Each is also an ordinary \(name) word, so decide from the sentence. Said after a finished thought, where the sentence ends, it is the mark: replace the word with it. \
         When it belongs to the sentence (a thing described, pointed at or talked about), it is a word: keep it exactly. \
         The text stays in \(name): never translate any of it.

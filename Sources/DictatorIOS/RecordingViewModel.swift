@@ -884,15 +884,39 @@ final class RecordingViewModel {
         if let parsed = SpelledWord.parse(raw) {
             return parsed.prefixed ? SpelledWord.cased(parsed.letters, like: nil) : raw
         }
-        var processed = SpokenCues.apply(to: raw, options: DictatorIOSSettings.cueOptions, language: .auto)
+        // Cue words that are also everyday words ("punt", "kropka") are left
+        // for the tidy model to judge from the sentence when it's going to run:
+        // patterns can't tell "bedankt punt." from "een goed punt." and eat the
+        // noun. With Apple's model and the tidy prompt this kept 13 of 13 nouns
+        // where the patterns kept 5 (`scratch/ambiguous-cue-check`, `ios`).
+        let tidyOn = UserDefaults.standard.bool(forKey: DictatorIOSSettings.foundationCleanupKey)
+        var cueOptions = DictatorIOSSettings.cueOptions
+        var cueRule: String? = nil
+        if tidyOn, cueOptions.punctuation,
+           let language = SpokenCues.cueLanguage(for: raw, spoken: .auto, among: cueOptions.languages),
+           let rule = SpokenCues.ambiguousCuePromptRule(for: language, among: cueOptions.languages, standalone: true) {
+            cueOptions.deferAmbiguous = true
+            cueRule = rule
+        }
+        var processed = SpokenCues.apply(to: raw, options: cueOptions, language: .auto)
         processed = Vocabulary.apply(VocabularyStore.shared.entries, to: processed)
         processed = SpokenCues.tidyDelivery(processed)
-        if UserDefaults.standard.bool(forKey: DictatorIOSSettings.foundationCleanupKey) {
+        var judged = false
+        if tidyOn {
             do {
-                processed = try await AppleFoundationCleanup.tidy(processed)
+                processed = try await AppleFoundationCleanup.tidy(processed, cueRule: cueRule)
+                judged = cueRule != nil
             } catch {
                 NSLog("[DictatorIOS] Foundation cleanup skipped: \(error.localizedDescription)")
             }
+        }
+        if cueRule != nil {
+            // Settle what was deferred: after a judged pass only the detached
+            // shapes ("Kropka." on its own); otherwise the patterns, as before.
+            var settle = SpokenCues.Options(punctuation: true, numbers: false, times: false,
+                                            currency: false, emojis: false, languages: cueOptions.languages)
+            settle.deferAmbiguous = judged
+            processed = SpokenCues.apply(to: processed, options: settle, language: .auto)
         }
         return processed
     }

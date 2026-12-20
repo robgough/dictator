@@ -74,7 +74,11 @@ enum AppleFoundationCleanup {
     /// same revert-on-drift pattern for its format / grammar passes —
     /// small models can't be trusted to obey "don't paraphrase" without
     /// a deterministic guard.
-    static func tidy(_ text: String) async throws -> String {
+    ///
+    /// `cueRule` is `SpokenCues.ambiguousCuePromptRule` for the cue words the
+    /// cue pass left for this pass to judge, appended to the prompt.
+    static func tidy(_ text: String, cueRule: String? = nil) async throws -> String {
+        let systemPrompt = cueRule.map { Self.systemPrompt + "\n\n" + $0 } ?? Self.systemPrompt
         switch SystemLanguageModel.default.availability {
         case .available:
             break

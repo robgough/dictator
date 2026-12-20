@@ -17,7 +17,7 @@ listing — keep entries as plain bullet lines.
 
 ## Unreleased
 
-- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark.
+- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. With Tidy on, words that are also ordinary words, like Dutch "punt" or Polish "kropka", are judged from the sentence, so "een goed punt" keeps its point.
 - Tell Dictator which languages you dictate in, during setup or in Settings → Languages, so spoken punctuation follows the right one and the right speech model is suggested.
 - With the Dictator keyboard, select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; anywhere else, start with "spell".
 - Tidy no longer hands back a non-English dictation translated into English; when Apple's model does that, you get your words as you said them.
