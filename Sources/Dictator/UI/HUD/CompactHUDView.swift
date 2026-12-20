@@ -161,6 +161,10 @@ struct CompactHUDContent: View {
     @State private var lastNonIdleState: PipelineState?
 
     private var isMini: Bool { style == .mini }
+    /// The small island is a fixed width, wider than these rows: rather than
+    /// sit centred in it, they start at its leading edge and push the wave
+    /// out to the trailing one, as the big island does.
+    private var spreads: Bool { style == .islandSmall }
 
     private var renderState: PipelineState {
         let live = state.pipeline.state
@@ -182,6 +186,7 @@ struct CompactHUDContent: View {
 
     var body: some View {
         content
+            .frame(maxWidth: spreads ? .infinity : nil, alignment: .leading)
             // Floor so the pill doesn't bob in height between one- and
             // two-line states.
             .frame(minHeight: isMini ? 20 : 24)
@@ -237,6 +242,7 @@ struct CompactHUDContent: View {
                     }
                     .clampWidth(220)
                 }
+                if spreads { Spacer(minLength: gap) }
                 WorkingWave(tint: kind.tint, bars: isMini ? 4 : 5, height: isMini ? 11 : 14,
                             barWidth: isMini ? 2.5 : 3, gap: isMini ? 2 : 2.5,
                             paused: state.pipeline.state == .idle)
@@ -409,6 +415,7 @@ struct CompactHUDContent: View {
                         .foregroundStyle(.tertiary)
                 }
             }
+            if spreads { Spacer(minLength: 0) }
             DeliveryTargetBadge(size: isMini ? 13 : 16)
             WorkingWave(tint: stage.accent, bars: isMini ? 4 : 5, height: isMini ? 11 : 14,
                         barWidth: isMini ? 2.5 : 3, gap: isMini ? 2 : 2.5,

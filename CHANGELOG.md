@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- The small island no longer bunches its working steps in the middle: the icon and title sit at the left and the activity wave at the right, like the large island.
 - The bottom-of-screen pill no longer flickers when your words wrap onto a new line: the text slides up together, and new words fade in once it has settled.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".
 - The mini HUD now shows your latest words on a single line beside the meter while you speak, when live preview is on; it opens out in one smooth motion and never changes height.
