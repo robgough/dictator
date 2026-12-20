@@ -509,49 +509,6 @@ private struct MemoryModelsPane: View {
     }
 }
 
-/// A capability worth seeing before picking a model.
-enum ModelFeature: Hashable {
-    /// Transcribes this many languages (more than English).
-    case languages(Int)
-    /// Formats dictation in other languages without translating it.
-    case keepsLanguage
-    case vision
-    case chat
-    case meetings
-
-    var symbol: String {
-        switch self {
-        case .languages, .keepsLanguage: "globe"
-        case .vision: "eye"
-        case .chat: "bubble.left.and.bubble.right"
-        case .meetings: "person.2"
-        }
-    }
-
-    var help: String {
-        switch self {
-        case .languages(let n): "Transcribes \(n) languages"
-        case .keepsLanguage: "Formats languages other than English without translating them"
-        case .vision: "Reads screenshots, for names on screen and assistant context"
-        case .chat: "Works in the chat window, with tools"
-        case .meetings: "Writes meeting notes in Dictator Meetings"
-        }
-    }
-
-    static func of(_ model: LLMModel) -> [ModelFeature] {
-        var out: [ModelFeature] = []
-        if model.keepsLanguage { out.append(.keepsLanguage) }
-        if model.visionCapable { out.append(.vision) }
-        if model.chatCapable { out.append(.chat) }
-        if model.meetingsCapable { out.append(.meetings) }
-        return out
-    }
-
-    static func transcribing(_ languageCount: Int) -> [ModelFeature] {
-        languageCount > 1 ? [.languages(languageCount)] : []
-    }
-}
-
 /// One row per model in the catalog. Left side: radio + name + size + note +
 /// per-state inline status. Right side: state-dependent action (Download /
 /// Cancel / Remove). The whole row's leading area is tappable to set this
@@ -617,13 +574,7 @@ private struct ModelRow: View {
                                     .padding(.vertical, 1)
                                     .background(Color.green, in: Capsule())
                             }
-                            ForEach(features, id: \.self) { feature in
-                                Image(systemName: feature.symbol)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .help(feature.help)
-                                    .accessibilityLabel(feature.help)
-                            }
+                            ModelFeatureGlyphs(features: features)
                             FitChip(ramMB: ramMB)
                         }
                         Text("\(note) · \(formatModelSize(sizeMB)) disk · ≈\(formatModelSize(ramMB)) RAM")

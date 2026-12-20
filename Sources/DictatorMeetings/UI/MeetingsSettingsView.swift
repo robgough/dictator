@@ -672,6 +672,7 @@ private struct ModelsTab: View {
                         isActive: s.settings.parakeetModelID == model.id,
                         isLoaded: ParakeetServiceHolder.shared.currentModelID == model.id,
                         isVerifying: manager.verifyingParakeet.contains(model.id),
+                        features: ModelFeature.transcribing(model.languageCount),
                         select: { s.settings.parakeetModelID = model.id; state.save() },
                         download: { manager.downloadParakeet(model.id, using: ParakeetServiceHolder.shared) },
                         cancel: { manager.cancelParakeetDownload(model.id) },
@@ -725,6 +726,7 @@ private struct ModelsTab: View {
                         isActive: s.settings.localLLMModelID == model.id,
                         isLoaded: MLXLLMServiceHolder.shared.currentModelID == model.id,
                         isVerifying: manager.verifyingLLM.contains(model.id),
+                        features: Self.meetingFeatures(of: model),
                         select: { selectLocalLLM(model.id) },
                         download: { manager.downloadLLM(model.id, using: MLXLLMServiceHolder.shared) },
                         cancel: { manager.cancelLLMDownload(model.id) },
@@ -741,6 +743,13 @@ private struct ModelsTab: View {
         }
         .formStyle(.grouped)
         .onAppear { manager.refreshCachedStates() }
+    }
+
+    /// The LLM features that matter here. This list includes models too small
+    /// for meeting notes, so the meetings glyph tells them apart; vision and
+    /// chat are left out because nothing in Meetings uses either.
+    private static func meetingFeatures(of model: LLMModel) -> [ModelFeature] {
+        ModelFeature.of(model).filter { $0 == .keepsLanguage || $0 == .meetings }
     }
 
     /// Selecting a local model updates both the per-Mac fallback and the
@@ -768,6 +777,8 @@ private struct ModelRow: View {
     let isActive: Bool
     let isLoaded: Bool
     let isVerifying: Bool
+    /// Glyphs after the name, shared with Dictator's Models pane.
+    var features: [ModelFeature] = []
     let select: () -> Void
     let download: () -> Void
     let cancel: () -> Void
@@ -800,6 +811,7 @@ private struct ModelRow: View {
                                     .padding(.vertical, 1)
                                     .background(Color.green, in: Capsule())
                             }
+                            ModelFeatureGlyphs(features: features)
                             FitChip(ramMB: ramMB)
                         }
                         Text("\(note) · \(formatModelSize(sizeMB)) disk · ≈\(formatModelSize(ramMB)) RAM")
