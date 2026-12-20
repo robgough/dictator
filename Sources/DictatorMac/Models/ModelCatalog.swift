@@ -10,6 +10,9 @@ struct WhisperModel: Identifiable, Hashable, Sendable {
     /// varies slightly with the OS's compressed-memory accounting.
     let approxRAMMB: Int
     let note: String
+    /// How many languages it transcribes; 1 is English only. Shown as the
+    /// globe badge in Settings → Models, since it decides who can use it.
+    var languageCount: Int = 1
 }
 
 struct LLMModel: Identifiable, Hashable, Sendable {
@@ -112,6 +115,13 @@ struct LLMModel: Identifiable, Hashable, Sendable {
     /// patterns deciding. Apple's model isn't in the catalog; Pipeline's
     /// `engineJudgesAmbiguousCues` opts it in.
     var judgesAmbiguousCues: Bool = false
+    /// Formats non-English dictation without translating it — at most 2 of
+    /// 26 short dictations in 15 languages came back in another language
+    /// (`scratch/ambiguous-cue-check`, the no-rule condition). Shown as the
+    /// globe badge in Settings → Models. Qwen 3.5 2B translated 8–11 and
+    /// Apple's model 5–10; `LanguageCheck` now throws those out, which leaves
+    /// that dictation unformatted.
+    var keepsLanguage: Bool = false
 }
 
 /// Catalogue entry for a Parakeet ASR variant. The `id` is also FluidAudio's
@@ -124,6 +134,9 @@ struct ParakeetModel: Identifiable, Hashable, Sendable {
     /// Approximate steady-state resident memory when loaded.
     let approxRAMMB: Int
     let note: String
+    /// How many languages it transcribes; 1 is English only. Shown as the
+    /// globe badge in Settings → Models, since it decides who can use it.
+    var languageCount: Int = 1
 }
 
 /// Catalogue entry for a Cohere Transcribe variant. The `id` is FluidAudio's
@@ -135,6 +148,9 @@ struct CohereModel: Identifiable, Hashable, Sendable {
     let approxSizeMB: Int
     let approxRAMMB: Int
     let note: String
+    /// How many languages it transcribes; 1 is English only. Shown as the
+    /// globe badge in Settings → Models, since it decides who can use it.
+    var languageCount: Int = 1
 }
 
 /// Catalogue entry for a speaker-diarization engine. Two ship: FluidAudio's
@@ -160,7 +176,7 @@ enum ModelCatalog {
         .init(id: "openai_whisper-tiny.en", displayName: "Whisper Tiny (English)", approxSizeMB: 75, approxRAMMB: 150, note: "Fastest, lowest accuracy"),
         .init(id: "openai_whisper-base.en", displayName: "Whisper Base (English)", approxSizeMB: 140, approxRAMMB: 250, note: "Good balance for short utterances"),
         .init(id: "openai_whisper-small.en", displayName: "Whisper Small (English)", approxSizeMB: 470, approxRAMMB: 700, note: "Solid accuracy"),
-        .init(id: "openai_whisper-large-v3-v20240930_turbo", displayName: "Whisper Large v3 Turbo", approxSizeMB: 1550, approxRAMMB: 2000, note: "Best quality, multilingual"),
+        .init(id: "openai_whisper-large-v3-v20240930_turbo", displayName: "Whisper Large v3 Turbo", approxSizeMB: 1550, approxRAMMB: 2000, note: "Best quality, multilingual", languageCount: 99),
     ]
 
     static let parakeetModels: [ParakeetModel] = [
@@ -172,8 +188,8 @@ enum ModelCatalog {
         // transcribes verbatim. The default for new installs; existing ones
         // keep whatever `parakeetModelID` they saved. The id is FluidAudio's
         // folder name, as for v3.
-        .init(id: "parakeet-ultra", displayName: "Parakeet Ultra", approxSizeMB: 615, approxRAMMB: 750, note: "Recommended. A more accurate retrain of v3 — same 25 languages and speed."),
-        .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT v3", approxSizeMB: 475, approxRAMMB: 700, note: "Multilingual — 25 European languages. ~60–70× realtime on Apple Silicon."),
+        .init(id: "parakeet-ultra", displayName: "Parakeet Ultra", approxSizeMB: 615, approxRAMMB: 750, note: "Recommended. A more accurate retrain of v3 — same 25 languages and speed.", languageCount: 25),
+        .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT v3", approxSizeMB: 475, approxRAMMB: 700, note: "Multilingual — 25 European languages. ~60–70× realtime on Apple Silicon.", languageCount: 25),
         .init(id: "parakeet-tdt-0.6b-v2", displayName: "Parakeet TDT v2", approxSizeMB: 475, approxRAMMB: 700, note: "English-only, slightly better English WER than v3."),
     ]
 
@@ -189,7 +205,7 @@ enum ModelCatalog {
     /// aren't cheaper), too slow for the live preview, and a 4 GB download
     /// holding ~4 GB resident.
     static let cohereModels: [CohereModel] = [
-        .init(id: "cohere-transcribe-2.0-nano", displayName: "Cohere Transcribe 2 Nano", approxSizeMB: 530, approxRAMMB: 550, note: "About as accurate as Parakeet, in 14 languages. The first load takes about 20 seconds."),
+        .init(id: "cohere-transcribe-2.0-nano", displayName: "Cohere Transcribe 2 Nano", approxSizeMB: 530, approxRAMMB: 550, note: "About as accurate as Parakeet, in 14 languages. The first load takes about 20 seconds.", languageCount: 14),
     ]
 
     /// Speaker diarization. The ids are Dictator-side labels (FluidAudio takes
@@ -241,9 +257,9 @@ enum ModelCatalog {
         // 2B and 9B are scaled from it by weight size, since measuring them
         // would mean pulling another 7.7 GB. Re-measure if either ever becomes
         // a default.
-        .init(id: "mlx-community/Qwen3.5-2B-4bit", displayName: "Qwen 3.5 2B (4-bit)", approxSizeMB: 1750, approxRAMMB: 1600, note: "Snappy; the light option", contextWindowTokens: 65_536, chatCapable: true),
-        .init(id: "mlx-community/Qwen3.5-4B-4bit", displayName: "Qwen 3.5 4B (4-bit)", approxSizeMB: 3060, approxRAMMB: 3000, note: "Recommended", contextWindowTokens: 65_536, chatCapable: true, judgesAmbiguousCues: true),
-        .init(id: "mlx-community/Qwen3.5-9B-4bit", displayName: "Qwen 3.5 9B (4-bit)", approxSizeMB: 5980, approxRAMMB: 5900, note: "Higher quality, and reads screenshots", contextWindowTokens: 65_536, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true),
+        .init(id: "mlx-community/Qwen3.5-2B-4bit", displayName: "Qwen 3.5 2B (4-bit)", approxSizeMB: 1750, approxRAMMB: 1600, note: "Snappy; best for English", contextWindowTokens: 65_536, chatCapable: true),
+        .init(id: "mlx-community/Qwen3.5-4B-4bit", displayName: "Qwen 3.5 4B (4-bit)", approxSizeMB: 3060, approxRAMMB: 3000, note: "Recommended", contextWindowTokens: 65_536, chatCapable: true, judgesAmbiguousCues: true, keepsLanguage: true),
+        .init(id: "mlx-community/Qwen3.5-9B-4bit", displayName: "Qwen 3.5 9B (4-bit)", approxSizeMB: 5980, approxRAMMB: 5900, note: "Higher quality, and reads screenshots", contextWindowTokens: 65_536, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true, keepsLanguage: true),
         // Gemma 4 runs on mlx-swift-lm's native gemma4 / gemma4_unified
         // architectures (3.31.4+). The checkpoints are multimodal — download
         // size includes vision/audio towers that are dropped at load, so
@@ -262,8 +278,8 @@ enum ModelCatalog {
         // same bit width. E4B uses the MXFP4 conversion (faster kernels, group
         // size 32); E2B's MXFP4 repo was an empty upload when this was written
         // (rechecked 2026-09-15, still empty), so it ships the affine 4-bit QAT.
-        .init(id: "mlx-community/gemma-4-E2B-it-qat-4bit", displayName: "Gemma 4 E2B QAT (4-bit)", approxSizeMB: 4400, approxRAMMB: 4000, note: "Gemini 3-derived; strong for its size", contextWindowTokens: 131_072, meetingsCapable: true, judgesAmbiguousCues: true),
-        .init(id: "mlx-community/gemma-4-E4B-it-qat-mxfp4", displayName: "Gemma 4 E4B QAT (MXFP4)", approxSizeMB: 6700, approxRAMMB: 6200, note: "Best quality; recommended for Meetings", contextWindowTokens: 131_072, meetingsCapable: true, chatCapable: true, judgesAmbiguousCues: true),
+        .init(id: "mlx-community/gemma-4-E2B-it-qat-4bit", displayName: "Gemma 4 E2B QAT (4-bit)", approxSizeMB: 4400, approxRAMMB: 4000, note: "Gemini 3-derived; strong for its size", contextWindowTokens: 131_072, meetingsCapable: true, judgesAmbiguousCues: true, keepsLanguage: true),
+        .init(id: "mlx-community/gemma-4-E4B-it-qat-mxfp4", displayName: "Gemma 4 E4B QAT (MXFP4)", approxSizeMB: 6700, approxRAMMB: 6200, note: "Best quality; recommended for Meetings", contextWindowTokens: 131_072, meetingsCapable: true, chatCapable: true, judgesAmbiguousCues: true, keepsLanguage: true),
         // Gemma 4 12B is the dense "unified" model: encoder-free multimodal,
         // 48 layers, full attention every 6th layer. It needs a 32 GB machine
         // to be comfortable, which is why no tier recommends it automatically —
@@ -277,7 +293,7 @@ enum ModelCatalog {
         // disappoints: `-qat-mxfp4` (same size, faster kernels) and
         // `-qat-OptiQ-4bit` (~9 GB, sensitivity-aware mixed precision, but a
         // third-party toolkit and very new). Both want an A/B before shipping.
-        .init(id: "mlx-community/gemma-4-12B-it-qat-4bit", displayName: "Gemma 4 12B QAT (4-bit)", approxSizeMB: 11020, approxRAMMB: 11000, note: "Highest quality; needs 32 GB", contextWindowTokens: 32_768, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true),
+        .init(id: "mlx-community/gemma-4-12B-it-qat-4bit", displayName: "Gemma 4 12B QAT (4-bit)", approxSizeMB: 11020, approxRAMMB: 11000, note: "Highest quality; needs 32 GB", contextWindowTokens: 32_768, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true, keepsLanguage: true),
 
         // Superseded (all September 2024 vintage). Kept so existing installs
         // keep working — see `isLegacy`. Hidden from the pickers unless

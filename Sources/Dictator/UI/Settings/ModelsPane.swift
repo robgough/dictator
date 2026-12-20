@@ -159,6 +159,7 @@ private struct TranscriptionModelsPane: View {
                         isActive: s.settings.transcriptionEngine == .parakeet && s.settings.parakeetModelID == model.id,
                         isLoaded: parakeet.currentModelID == model.id,
                         isVerifying: manager.verifyingParakeet.contains(model.id),
+                        features: ModelFeature.transcribing(model.languageCount),
                         select: {
                             s.settings.parakeetModelID = model.id
                             s.settings.transcriptionEngine = .parakeet
@@ -195,6 +196,7 @@ private struct TranscriptionModelsPane: View {
                             isActive: s.settings.transcriptionEngine == .cohere && s.settings.cohereModelID == model.id,
                             isLoaded: cohere.currentModelID == model.id,
                             isVerifying: manager.verifyingCohere.contains(model.id),
+                            features: ModelFeature.transcribing(model.languageCount),
                             select: {
                                 s.settings.cohereModelID = model.id
                                 s.settings.transcriptionEngine = .cohere
@@ -231,6 +233,7 @@ private struct TranscriptionModelsPane: View {
                         isActive: s.settings.transcriptionEngine == .whisper && s.settings.whisperModelID == model.id,
                         isLoaded: transcription.currentModelID == model.id,
                         isVerifying: manager.verifyingWhisper.contains(model.id),
+                        features: ModelFeature.transcribing(model.languageCount),
                         select: {
                             s.settings.whisperModelID = model.id
                             s.settings.transcriptionEngine = .whisper
@@ -293,6 +296,11 @@ private struct FormattingModelsPane: View {
                 // choice — rather than a paragraph covering all three.
                 if s.settings.llmEngine == .none {
                     SectionFootnote("Plain transcripts only; the assistant is unavailable.")
+                } else if s.settings.llmEngine == .apple {
+                    // It turns short non-English dictations into English
+                    // (`LanguageCheck` then keeps them unformatted); the MLX
+                    // rows mark the models that don't with a globe.
+                    SectionFootnote("Apple's on-device model needs Apple Intelligence and is best for English.")
                 } else {
                     SectionFootnote("Apple's on-device model needs Apple Intelligence; MLX models download once.")
                 }
@@ -320,7 +328,7 @@ private struct FormattingModelsPane: View {
                             isActive: s.settings.llmModelID == model.id,
                             isLoaded: mlxLLM.currentModelID == model.id,
                             isVerifying: manager.verifyingLLM.contains(model.id),
-                            canSeeScreen: model.visionCapable,
+                            features: ModelFeature.of(model),
                             select: {
                                 s.settings.llmModelID = model.id
                                 state.save()
@@ -501,6 +509,49 @@ private struct MemoryModelsPane: View {
     }
 }
 
+/// A capability worth seeing before picking a model.
+enum ModelFeature: Hashable {
+    /// Transcribes this many languages (more than English).
+    case languages(Int)
+    /// Formats dictation in other languages without translating it.
+    case keepsLanguage
+    case vision
+    case chat
+    case meetings
+
+    var symbol: String {
+        switch self {
+        case .languages, .keepsLanguage: "globe"
+        case .vision: "eye"
+        case .chat: "bubble.left.and.bubble.right"
+        case .meetings: "person.2"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .languages(let n): "Transcribes \(n) languages"
+        case .keepsLanguage: "Formats languages other than English without translating them"
+        case .vision: "Reads screenshots, for names on screen and assistant context"
+        case .chat: "Works in the chat window, with tools"
+        case .meetings: "Writes meeting notes in Dictator Meetings"
+        }
+    }
+
+    static func of(_ model: LLMModel) -> [ModelFeature] {
+        var out: [ModelFeature] = []
+        if model.keepsLanguage { out.append(.keepsLanguage) }
+        if model.visionCapable { out.append(.vision) }
+        if model.chatCapable { out.append(.chat) }
+        if model.meetingsCapable { out.append(.meetings) }
+        return out
+    }
+
+    static func transcribing(_ languageCount: Int) -> [ModelFeature] {
+        languageCount > 1 ? [.languages(languageCount)] : []
+    }
+}
+
 /// One row per model in the catalog. Left side: radio + name + size + note +
 /// per-state inline status. Right side: state-dependent action (Download /
 /// Cancel / Remove). The whole row's leading area is tappable to set this
@@ -517,10 +568,11 @@ private struct ModelRow: View {
     let isActive: Bool
     let isLoaded: Bool
     let isVerifying: Bool
-    /// Shows the eye badge. Only meaningful for LLM rows — the transcription and
-    /// diarization rows pass false, since "can read a screenshot" says nothing
-    /// about them.
-    var canSeeScreen: Bool = false
+    /// What sets this model apart from its neighbours, as small glyphs after
+    /// the name (a tooltip names each), so a choice that decides what works —
+    /// above all, whether it handles a language other than English — is
+    /// visible while choosing rather than discovered afterwards.
+    var features: [ModelFeature] = []
     let select: () -> Void
     let download: () -> Void
     let cancel: () -> Void
@@ -565,12 +617,12 @@ private struct ModelRow: View {
                                     .padding(.vertical, 1)
                                     .background(Color.green, in: Capsule())
                             }
-                            if canSeeScreen {
-                                Image(systemName: "eye")
+                            ForEach(features, id: \.self) { feature in
+                                Image(systemName: feature.symbol)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                    .help("Vision capable — passes a screenshot through to improve word recognition and give the assistant context.")
-                                    .accessibilityLabel("Vision capable")
+                                    .help(feature.help)
+                                    .accessibilityLabel(feature.help)
                             }
                             FitChip(ramMB: ramMB)
                         }
