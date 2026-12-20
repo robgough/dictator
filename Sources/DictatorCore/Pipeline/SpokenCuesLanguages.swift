@@ -25,6 +25,16 @@ import NaturalLanguage
 /// nouns are capitalised and adjectives aren't, so "das Buch Punkt" is still
 /// a full stop.
 ///
+/// The guards still miss a noun after two adjectives or none ("un buen
+/// punto", "a che punto siamo", "ein wirklich wichtiger Punkt"): on invented
+/// dictations through Parakeet Ultra they ate 33 of 65 (scratch/ambiguous-cue-
+/// check, `big5`). Spanish "punto" and "coma" (also "que coma", the verb) and
+/// Italian "punto" are therefore `ambiguous`, left to the formatter when one
+/// that can judge them runs; the guards still decide when none does. German,
+/// French and Portuguese aren't: there the smaller flagged models (Qwen 3.5 4B,
+/// Gemma 4 E2B) left 7–11 of 15 dictated stops as words, against the
+/// patterns' 2, which costs more than the six or seven nouns it saves.
+///
 /// The other seventeen of Parakeet's European languages live in
 /// `SpokenCuesMoreLanguages.swift`, with their own sources and guard.
 extension SpokenCues {
@@ -224,7 +234,10 @@ extension SpokenCues {
         ],
         protected: [
             "\\b(?i:\(frenchDeterminers))[ \\t]*(?i:point)\\b",
-            "(?i:point)(?=[ \\t]+(?i:de|d['’]|du|des|commun|fort|faible)\\b)(?![ \\t]+(?i:d['’][ \\t]*(?:interrogation|exclamation)|de[ \\t]+suspension))",   // point de vue, point fort
+            // point de vue, point fort, point d'accord. No `\b` after the
+            // apostrophe: Swift's word boundaries don't split "d'accord", so
+            // "d['’]\b" never matched and "point d'…" went unprotected.
+            "(?i:point)(?=[ \\t]+(?:(?i:de|du|des|commun|fort|faible)\\b|(?i:d)['’]))(?![ \\t]+(?i:d['’][ \\t]*(?:interrogation|exclamation)|de[ \\t]+suspension))",
             "(?i:point)(?=[ \\t]+\\d)",
             "\\d[ \\t]+(?i:virgule)[ \\t]+\\d",
         ]
@@ -249,10 +262,10 @@ extension SpokenCues {
             .init(pattern: "puntos[ \\t]+suspensivos", output: "\u{2026}", role: .mark),
             .init(pattern: "punto[ \\t]+y[ \\t]+coma", output: ";", role: .mark),
             .init(pattern: "dos[ \\t]+puntos", output: ":", role: .mark),
-            .init(pattern: "coma", output: ",", role: .mark),
+            .init(pattern: "coma", output: ",", role: .mark, ambiguous: ["coma"]),   // also the verb ("que coma") and the coma
             .init(pattern: "barra[ \\t]+inclinada", output: "/", role: .joiner),
             .init(pattern: "(?:punto[ \\t]+y[ \\t]+seguido|punto[ \\t]+final)", output: ".", role: .terminal),
-            .init(pattern: "punto", output: ".", role: .terminal),
+            .init(pattern: "punto", output: ".", role: .terminal, ambiguous: ["punto"]),
         ],
         protected: [
             "\\b(?i:\(spanishDeterminers))[ \\t]+(?i:punto|coma)\\b",
@@ -281,7 +294,7 @@ extension SpokenCues {
             .init(pattern: "virgola", output: ",", role: .mark),
             .init(pattern: "trattino", output: "-", role: .joiner),
             .init(pattern: "barra", output: "/", role: .joiner),
-            .init(pattern: "punto", output: ".", role: .terminal),
+            .init(pattern: "punto", output: ".", role: .terminal, ambiguous: ["punto"]),
         ],
         protected: [
             "\\b(?i:\(italianDeterminers))[ \\t]*(?i:punto)\\b",
