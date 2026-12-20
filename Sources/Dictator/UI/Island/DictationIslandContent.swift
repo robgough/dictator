@@ -44,12 +44,22 @@ struct DictationIslandContent: View {
             }
     }
 
+    /// Every working stage renders through ONE `StatusRow`, outside the switch,
+    /// so moving from Transcribing to Formatting changes that row in place —
+    /// the title rolls, the glyph cross-fades and the wave keeps running —
+    /// instead of tearing it down and building a new one.
     @ViewBuilder private var content: some View {
+        if let stage = HUDStage.of(renderState) {
+            StatusRow(stage: stage, paused: state.pipeline.state == .idle)
+        } else {
+            nonWorkingContent
+        }
+    }
+
+    @ViewBuilder private var nonWorkingContent: some View {
         switch renderState {
         case .idle:
             EmptyView()
-        case .capturingSelection:
-            StatusRow(icon: "selection.pin.in.out", title: "Reading selection", accent: .hudIndigo)
         case .warmingUp(let kind):
             // Bluetooth mics (AirPods, Beats, …) need 2–5 s for HFP profile
             // negotiation before AVAudioEngine actually starts producing
@@ -65,7 +75,7 @@ struct DictationIslandContent: View {
                     // allocating it during the warmup reveal made the main thread
                     // block in CA::Transaction::commit → wait_for_allocations →
                     // waitForCommitId for seconds (captured in dictator-stall-sample.txt).
-                    // The ProgressView below already signals activity.
+                    // The working wave below already signals activity.
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Connecting microphone")
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
@@ -77,8 +87,7 @@ struct DictationIslandContent: View {
                         .truncationMode(.middle)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                ProgressView()
-                    .controlSize(.small)
+                WorkingWave(tint: kind.tint, bars: 7, height: 22, paused: state.pipeline.state == .idle)
             }
         case .recording(let level, let kind, let interim):
             // One row: dot (or assistant glyph), the meter stretching across
@@ -160,36 +169,18 @@ struct DictationIslandContent: View {
                     InterimPreview(text: interim, compact: true)
                 }
             }
-        case .loadingModel(.speech):
-            StatusRow(icon: "memorychip", title: "Loading speech model", accent: .brandBlue)
-        case .loadingModel(.language):
-            StatusRow(icon: "memorychip", title: "Loading AI model", accent: .hudPurple)
-        case .transcribing:
-            StatusRow(icon: "waveform.badge.magnifyingglass", title: "Transcribing", accent: .brandBlue)
-        case .readingScreen(.spellings):
-            StatusRow(icon: "textformat.abc.dottedunderline", title: "Checking spellings", accent: .hudIndigo)
-        case .readingScreen(.content):
-            StatusRow(icon: "eye", title: "Reading screen", accent: .hudIndigo)
-        case .formatting:
-            StatusRow(icon: "sparkles", title: "Formatting", accent: .hudPurple)
-        case .fixingGrammar:
-            StatusRow(icon: "text.badge.checkmark", title: "Polishing", accent: .hudPink)
-        case .restructuring:
-            StatusRow(icon: "list.bullet.indent", title: "Paragraphs", accent: .hudTeal)
-        case .translating:
-            StatusRow(icon: "globe", title: "Translating", accent: .hudTeal)
-        case .assisting:
-            StatusRow(icon: "wand.and.stars", title: "Thinking", accent: .hudIndigo)
-        case .compacting:
-            StatusRow(icon: "archivebox", title: "Summarising earlier turns", accent: .hudIndigo)
+        case .capturingSelection, .loadingModel, .transcribing, .readingScreen, .formatting,
+             .fixingGrammar, .restructuring, .translating, .assisting, .compacting:
+            EmptyView()   // drawn by the single StatusRow in `content`
         case .done(let text, let pasted, let note):
             HStack(spacing: 14) {
                 Image(systemName: doneIcon(pasted: pasted))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, doneTint(pasted: pasted))
                     .font(.system(size: 22, weight: .semibold))
+                    .popIn()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(text)
+                    InkReveal(text: text)
                         .font(.system(size: 14, weight: .regular, design: .rounded))
                         .lineLimit(note == nil ? 2 : 1)
                         .truncationMode(.tail)
@@ -264,22 +255,18 @@ struct DictationIslandContent: View {
     }
 }
 
+/// The one row every working stage shares (see `content`): glyph, rolling
+/// title over the Esc hint, and the working wave in the stage's colour.
 private struct StatusRow: View {
-    let icon: String
-    let title: String
-    let accent: Color
-    @State private var pulse = false
+    let stage: HUDStage
+    let paused: Bool
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(accent)
-                .font(.system(size: 22, weight: .semibold))
-                .scaleEffect(pulse ? 1.08 : 0.96)
-                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
+            StageGlyph(name: stage.icon, accent: stage.accent, size: 22)
+                .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                RollingTitle(text: stage.title)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.primary)
                 // Escape-cancel discoverability hint. Surfaced on every
@@ -291,10 +278,8 @@ private struct StatusRow: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer()
-            ProgressView()
-                .controlSize(.small)
+            WorkingWave(tint: stage.accent, bars: 7, height: 22, paused: paused)
         }
-        .onAppear { pulse = true }
     }
 }
 

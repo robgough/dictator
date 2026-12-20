@@ -19,6 +19,7 @@ entries as plain bullet lines.
 - A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them. Apple's model and the smaller Qwen did this to short non-English dictations.
 - When a dictation has to wait for a model to load, such as the first one after launch, the HUD now says "Loading speech model" or "Loading AI model" instead of looking stuck on Transcribing or Formatting.
 - Settings → Models marks what each model can do: a globe for the speech models that understand other languages and the AI models that format them without translating, plus reading screenshots, chat and meeting notes. Qwen 3.5 2B and Apple's model are marked as best for English.
+- The HUD has new motion: while it works, a rolling wave in the stage's colour replaces the spinner, and each stage name rolls into the next instead of the whole row being swapped. Your result inks in as it lands, with a little pop on the tick, and live preview words rise into place as you speak.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
 
 ## v2026.10.0 — 2026-10-28

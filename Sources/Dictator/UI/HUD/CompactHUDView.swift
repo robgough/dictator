@@ -183,12 +183,21 @@ struct CompactHUDContent: View {
             }
     }
 
+    /// Every working stage renders through one `stageRow`, outside the
+    /// switch, so a stage change updates the row in place (rolling title,
+    /// cross-faded glyph, the wave never restarting). See the island.
     @ViewBuilder private var content: some View {
+        if let stage = HUDStage.of(renderState) {
+            stageRow(stage)
+        } else {
+            nonWorkingContent
+        }
+    }
+
+    @ViewBuilder private var nonWorkingContent: some View {
         switch renderState {
         case .idle:
             EmptyView()
-        case .capturingSelection:
-            stage(icon: "selection.pin.in.out", title: isMini ? "Selection" : "Reading selection", accent: .hudIndigo)
         case .warmingUp(let kind):
             // Bluetooth mics need a few seconds of HFP negotiation before
             // buffers flow — say so, as the island does, so the user doesn't
@@ -214,42 +223,24 @@ struct CompactHUDContent: View {
                     }
                     .clampWidth(220)
                 }
-                ProgressView()
-                    .controlSize(.mini)
+                WorkingWave(tint: kind.tint, bars: isMini ? 4 : 5, height: isMini ? 11 : 14,
+                            barWidth: isMini ? 2.5 : 3, gap: isMini ? 2 : 2.5,
+                            paused: state.pipeline.state == .idle)
             }
         case .recording(let level, let kind, let interim):
             recording(level: level, kind: kind, interim: interim)
-        case .loadingModel(.speech):
-            stage(icon: "memorychip", title: isMini ? "Loading model" : "Loading speech model", accent: .brandBlue)
-        case .loadingModel(.language):
-            stage(icon: "memorychip", title: isMini ? "Loading model" : "Loading AI model", accent: .hudPurple)
-        case .transcribing:
-            stage(icon: "waveform.badge.magnifyingglass", title: "Transcribing", accent: .brandBlue)
-        case .readingScreen(.spellings):
-            stage(icon: "textformat.abc.dottedunderline",
-                  title: isMini ? "Spellings" : "Checking spellings", accent: .hudIndigo)
-        case .readingScreen(.content):
-            stage(icon: "eye", title: isMini ? "Screen" : "Reading screen", accent: .hudIndigo)
-        case .formatting:
-            stage(icon: "sparkles", title: "Formatting", accent: .hudPurple)
-        case .fixingGrammar:
-            stage(icon: "text.badge.checkmark", title: "Polishing", accent: .hudPink)
-        case .restructuring:
-            stage(icon: "list.bullet.indent", title: "Paragraphs", accent: .hudTeal)
-        case .translating:
-            stage(icon: "globe", title: "Translating", accent: .hudTeal)
-        case .assisting:
-            stage(icon: "wand.and.stars", title: "Thinking", accent: .hudIndigo)
-        case .compacting:
-            stage(icon: "archivebox", title: isMini ? "Summarising" : "Summarising earlier turns", accent: .hudIndigo)
+        case .capturingSelection, .loadingModel, .transcribing, .readingScreen, .formatting,
+             .fixingGrammar, .restructuring, .translating, .assisting, .compacting:
+            EmptyView()   // drawn by `stageRow` in `content`
         case .done(let text, let pasted, let note):
             HStack(spacing: gap) {
                 Image(systemName: doneIcon(pasted: pasted))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, doneTint(pasted: pasted))
                     .font(.system(size: glyphSize, weight: .semibold))
+                    .popIn()
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(text)
+                    InkReveal(text: text)
                         .font(bodyFont)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -355,27 +346,31 @@ struct CompactHUDContent: View {
         .frame(width: previewOn ? Self.previewWidth : nil)
     }
 
-    /// A "working" stage: pulsing glyph + title. The pill adds the Esc hint
-    /// and a spinner; the badge is glyph + one word.
-    private func stage(icon: String, title: String, accent: Color) -> some View {
+    /// A working stage: glyph, rolling title, and the working wave in the
+    /// stage's colour. The pill adds the Esc hint under the title; the badge
+    /// is glyph, one word and a smaller wave.
+    private func stageRow(_ stage: HUDStage) -> some View {
         HStack(spacing: gap) {
-            leadingGlyph(icon, accent: accent, pulse: true)
+            cancelSlot {
+                StageGlyph(name: stage.icon, accent: stage.accent, size: glyphSize)
+            }
             if isMini {
-                Text(title)
+                RollingTitle(text: stage.shortTitle)
                     .font(bodyFont)
                     .foregroundStyle(.primary)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
+                    RollingTitle(text: stage.title)
                         .font(titleFont)
                         .foregroundStyle(.primary)
                     Text("Esc to cancel")
                         .font(hintFont)
                         .foregroundStyle(.tertiary)
                 }
-                ProgressView()
-                    .controlSize(.mini)
             }
+            WorkingWave(tint: stage.accent, bars: isMini ? 4 : 5, height: isMini ? 11 : 14,
+                        barWidth: isMini ? 2.5 : 3, gap: isMini ? 2 : 2.5,
+                        paused: state.pipeline.state == .idle)
         }
     }
 

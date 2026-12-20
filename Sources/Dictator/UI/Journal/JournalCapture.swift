@@ -127,9 +127,7 @@ struct JournalIncomingEntry: View {
                 Text("\(label)…")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.7)
+                WorkingWave(tint: .hudMint, bars: 5, height: 12, barWidth: 2.5, gap: 2)
             }
         }
     }
@@ -233,7 +231,7 @@ struct JournalRecordButton: View {
                     Circle().fill(Color.hudMint).frame(width: 7, height: 7)
                     Waveform(level: level, tint: .hudMint, barCount: 22, height: 14)
                 case .working(let label, _):
-                    ProgressView().controlSize(.small).scaleEffect(0.7)
+                    WorkingWave(tint: .hudMint, bars: 4, height: 11, barWidth: 2.5, gap: 2)
                     Text("\(label)…").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

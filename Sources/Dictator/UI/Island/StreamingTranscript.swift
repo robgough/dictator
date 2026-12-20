@@ -37,7 +37,10 @@ struct StreamingTranscript: View {
     /// Old fades out fast so the slot clears; new fades in a touch slower so it
     /// reads as settling rather than snapping. Survivors slide on a gentle
     /// spring when the line reflows.
-    private static let appear = AnyTransition.opacity.animation(.easeOut(duration: 0.22))
+    /// New words also rise a few points into place as they fade up — offset
+    /// and opacity only (no blur: see HUDMotion.swift).
+    private static let appear = AnyTransition.opacity.combined(with: .offset(y: 4))
+        .animation(.spring(response: 0.34, dampingFraction: 0.82))
     private static let vanish = AnyTransition.opacity.animation(.easeIn(duration: 0.12))
     private static let reflow = Animation.spring(response: 0.32, dampingFraction: 0.9)
 
