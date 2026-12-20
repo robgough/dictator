@@ -193,6 +193,7 @@ final class MeetingsAppState {
     func save() {
         settings.persist()
         MeetingStorage.syncedBaseURL = SyncedStorage.directory
+        PerformanceStore.shared.setDirectory(SyncedStorage.directory)
         ProviderRegistry.shared.refresh()
     }
 }

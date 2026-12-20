@@ -71,6 +71,7 @@ listing — keep entries as plain bullet lines.
 - Added a Scratchpad: a quick notes tab that syncs with the Scratchpad on your Mac when you connect a shared folder, so notes you jot on your phone show up on your Mac and vice versa. Dictate into a note with the mic (it inserts at the cursor, replaces selected text, or adds to the end), reword selected text — or the whole note — with the assistant button, or tap the keyboard button to type. Quick space, return, and delete keys let you tidy a note without the full keyboard, and an undo button (which becomes redo) reverses a dictation or reword.
 - History and Vocabulary are now top-level tabs instead of being tucked inside Settings.
 - The Dictator keyboard now uses the iOS 26 Liquid Glass look.
+- Stats now shows how fast this device transcribes, how long Tidy and Assist take, and how long a dictation takes from stopping to the text being ready, as typical and slow-case figures. With a shared folder connected, the figures also appear in Dictator's Settings → Usage on your Mac.
 
 ## v2026.6.0 — 2026-06-04
 

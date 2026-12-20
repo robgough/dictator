@@ -307,6 +307,8 @@ struct SettingsView: View {
                 // Re-point the Scratchpad note so it now reads/writes the
                 // shared folder and starts syncing with the Mac.
                 ScratchpadModel.shared.bootstrap(customDirectory: resolved)
+                // Carries this phone's speed figures into the folder's file.
+                PerformanceStore.shared.setDirectory(resolved)
                 sharedFolderError = nil
                 refreshSharedFolderState()
             } catch {
@@ -326,6 +328,7 @@ struct SettingsView: View {
         UsageStatsStore.shared.bootstrap(customDirectory: nil)
         // Drop the Scratchpad back to the sandbox copy too.
         ScratchpadModel.shared.bootstrap(customDirectory: nil)
+        PerformanceStore.shared.setDirectory(AppSupportPaths.dictator)
         refreshSharedFolderState()
     }
 }

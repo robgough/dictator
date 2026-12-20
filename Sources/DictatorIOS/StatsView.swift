@@ -15,6 +15,7 @@ struct StatsView: View {
     @State private var stats: UsageStats = .zero
     @State private var thisDeviceStats: UsageStats = .zero
     @State private var deviceCount: Int = 0
+    @State private var performance: PerformanceReport?
 
     var body: some View {
         List {
@@ -76,7 +77,9 @@ struct StatsView: View {
                     Text("Counted locally on this device — nothing is reported. Connect a shared folder in Settings to combine totals with your Mac or another device.")
                 }
             }
+            PerformanceStatsSection(report: performance)
         }
+        .task { performance = await PerformanceStatsSection.load() }
         .navigationTitle("Stats")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

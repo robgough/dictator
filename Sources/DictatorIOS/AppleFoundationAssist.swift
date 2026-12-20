@@ -143,12 +143,14 @@ enum AppleFoundationAssist {
         </INSTRUCTION>
         """
 
+        let started = ContinuousClock.now
         let response = try await AppleIntelligenceModel.respond(
             instructions: systemPrompt, prompt: prompt, options: options
         )
         AppleFoundationTokenAccounting.record(
             promptCharCount: systemPrompt.count + prompt.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            kind: PerformanceLLMKind.assistant, since: started
         )
         var result = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
 

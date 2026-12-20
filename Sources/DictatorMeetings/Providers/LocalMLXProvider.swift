@@ -87,12 +87,15 @@ final class LocalMLXProvider: MeetingLLM {
         let modelID = self.modelID
         // `LLMEngine.complete` takes no cancellation closure, so cancellation
         // is expressed as task cancellation, which MLX honours between tokens.
-        return try await MeetingLLMCancellation.runCancellable(cancellation) {
-            let service = MLXLLMServiceHolder.shared
-            service.modelID = modelID
-            return try await service.complete(system: system, user: user,
-                                              maxTokens: max(1, maxTokens),
-                                              temperature: temperature)
+        // Timed by the engine, under the caller's kind (or "Meetings").
+        return try await MeetingsPerformance.llm(PerformanceContext.llmKind ?? PerformanceLLMKind.meetings) {
+            try await MeetingLLMCancellation.runCancellable(cancellation) {
+                let service = MLXLLMServiceHolder.shared
+                service.modelID = modelID
+                return try await service.complete(system: system, user: user,
+                                                  maxTokens: max(1, maxTokens),
+                                                  temperature: temperature)
+            }
         }
     }
 

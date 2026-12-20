@@ -73,6 +73,11 @@ struct LLMWireRequest: Codable, Sendable {
     var priority: Priority?
     /// Free-form client identity for the log, e.g. `"DictatorMeetings/2026.9.0"`.
     var client: String?
+    /// `.complete` — what the call is for (`PerformanceLLMKind`), so the
+    /// server files its timing under it. Optional and additive: an older
+    /// server ignores it, an older client omits it. The server accepts only
+    /// `PerformanceLLMKind.meetingKinds`.
+    var kind: String?
 
     enum Op: String, Codable, Sendable { case status, complete }
     enum Priority: String, Codable, Sendable { case background, interactive }
@@ -83,7 +88,8 @@ struct LLMWireRequest: Codable, Sendable {
          maxTokens: Int? = nil,
          temperature: Double? = nil,
          priority: Priority? = nil,
-         client: String? = nil) {
+         client: String? = nil,
+         kind: String? = nil) {
         self.v = 1
         self.op = op
         self.system = system
@@ -92,6 +98,7 @@ struct LLMWireRequest: Codable, Sendable {
         self.temperature = temperature
         self.priority = priority
         self.client = client
+        self.kind = kind
     }
 }
 
@@ -110,6 +117,7 @@ extension LLMWireRequest {
         self.temperature = try c.decodeIfPresent(Double.self, forKey: .temperature)
         self.priority = try c.decodeIfPresent(Priority.self, forKey: .priority)
         self.client = try c.decodeIfPresent(String.self, forKey: .client)
+        self.kind = try? c.decodeIfPresent(String.self, forKey: .kind)
     }
 }
 

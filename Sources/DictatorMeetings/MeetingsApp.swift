@@ -237,6 +237,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // meeting storage migration + crash recovery, provider registry, model
         // preload. Everything the app does afterwards assumes this has run.
         MeetingsAppState.shared.bootstrap()
+        // Speed figures go into the same `performance.json` row as Dictator's
+        // on this Mac — see `MeetingsPerformance`. After bootstrap, so the
+        // synced folder is the one the settings name.
+        PerformanceStore.shared.start(directory: SyncedStorage.directory,
+                                      deviceIDDefaults: MeetingsPerformance.deviceIDDefaults)
 
         coachIsland = CoachIslandController(state: MeetingsAppState.shared)
         companion = CompanionController(state: MeetingsAppState.shared)
@@ -274,6 +279,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// "quit" — the item is how you get back, and a recording may still be
     /// running. With it off the window is the only surface, so closing it is a
     /// quit.
+    /// Writes the last few seconds of speed figures — typically the final
+    /// notes pass — before `exit()`. Bounded: quitting never waits on iCloud.
+    func applicationWillTerminate(_ notification: Notification) {
+        PerformanceStore.shared.flushNow()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         !MeetingsAppState.shared.settings.showMenuBarStatus
     }

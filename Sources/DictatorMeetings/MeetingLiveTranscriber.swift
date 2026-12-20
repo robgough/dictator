@@ -263,6 +263,7 @@ final class MeetingLiveTranscriber {
     func stop() {
         guard isRunning else { return }
         isRunning = false
+        recordLiveTiming()
         inflightTask?.cancel()
         inflightTask = nil
         micBuffer.removeAll(keepingCapacity: false)
@@ -272,6 +273,42 @@ final class MeetingLiveTranscriber {
         pendingMic.removeAll(keepingCapacity: false)
         pendingSystem.removeAll(keepingCapacity: false)
         rebuildDisplay()
+    }
+
+    // MARK: - Speed figures
+
+    /// Live transcription is timed per meeting, not per chunk: an hour's
+    /// call is a thousand chunks, which would fill the ring with one meeting.
+    /// `asrBusySeconds` is the union of the time any chunk was in flight —
+    /// chunks queue on one serial ASR actor, so summing each call's wall
+    /// clock would count the queueing twice.
+    private var asrInFlight = 0
+    private var asrBusySince: ContinuousClock.Instant?
+    private var asrBusySeconds: Double = 0
+    private var asrAudioSeconds: Double = 0
+
+    private func measuredASR<T>(_ sampleCount: Int, _ body: () async throws -> T) async throws -> T {
+        // Load first, outside the clock: a cold load isn't transcription.
+        try await MeetingParakeetServiceHolder.shared.ensureLoaded(modelID: parakeetModelID)
+        if asrInFlight == 0 { asrBusySince = .now }
+        asrInFlight += 1
+        defer {
+            asrInFlight -= 1
+            if asrInFlight == 0, let since = asrBusySince {
+                asrBusySeconds += since.duration(to: .now).inSeconds
+                asrBusySince = nil
+            }
+        }
+        let result = try await body()
+        asrAudioSeconds += Double(sampleCount) / 16_000
+        return result
+    }
+
+    private func recordLiveTiming() {
+        MeetingsPerformance.recordAudio(category: PerformanceCategory.meetingSpeech, model: parakeetModelID,
+                                        kind: "live", audioSeconds: asrAudioSeconds, seconds: asrBusySeconds)
+        asrAudioSeconds = 0
+        asrBusySeconds = 0
     }
 
     // MARK: - Main-actor state
@@ -349,9 +386,9 @@ final class MeetingLiveTranscriber {
         let modelID = parakeetModelID
         Task { @MainActor [weak self] in
             guard let self, self.isRunning else { return }
-            let text = (try? await MeetingParakeetServiceHolder.shared.transcribe(
-                samples: samples, modelID: modelID
-            )) ?? ""
+            let text = (try? await self.measuredASR(samples.count) {
+                try await MeetingParakeetServiceHolder.shared.transcribe(samples: samples, modelID: modelID)
+            }) ?? ""
             guard self.isRunning else { return }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             switch source {
@@ -452,16 +489,22 @@ final class MeetingLiveTranscriber {
     /// and punctuated with both the previous and the following speech in view.
     private func transcribeSettling(oldest: [Float], following: [Float], prevContext: [Float]) async throws -> String {
         if prevContext.isEmpty, following.isEmpty {
-            return try await MeetingParakeetServiceHolder.shared.transcribe(samples: oldest, modelID: parakeetModelID)
+            return try await measuredASR(oldest.count) {
+                try await MeetingParakeetServiceHolder.shared.transcribe(samples: oldest, modelID: parakeetModelID)
+            }
         }
         let combined = prevContext + oldest + following
         let prevDur = Double(prevContext.count) / 16_000
         let oldestDur = Double(oldest.count) / 16_000
-        let words = try await MeetingParakeetServiceHolder.shared.transcribeWithTimestamps(
-            samples: combined, modelID: parakeetModelID
-        )
+        let words = try await measuredASR(combined.count) {
+            try await MeetingParakeetServiceHolder.shared.transcribeWithTimestamps(
+                samples: combined, modelID: parakeetModelID
+            )
+        }
         guard !words.isEmpty else {
-            return try await MeetingParakeetServiceHolder.shared.transcribe(samples: oldest, modelID: parakeetModelID)
+            return try await measuredASR(oldest.count) {
+                try await MeetingParakeetServiceHolder.shared.transcribe(samples: oldest, modelID: parakeetModelID)
+            }
         }
         let lo = prevDur - 0.05
         let hi = prevDur + oldestDur + 0.05

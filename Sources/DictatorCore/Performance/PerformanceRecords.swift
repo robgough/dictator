@@ -20,6 +20,14 @@ enum PerformanceCategory {
     static let llmLoad = "llmLoad"
     /// Hotkey release to text delivered. Values: `sec`, `audio`, `words`, `cold`.
     static let dictation = "dictation"
+    /// Dictator Meetings' speech-to-text: one sample per track after the call
+    /// (`kind` `post`), and one per meeting summing its live chunks (`live`).
+    /// Values: `audio`, `sec`. Its own category, not `asr`, because an hour of
+    /// audio and a five-second dictation are different workloads.
+    static let meetingSpeech = "meetingAsr"
+    /// One diarization pass over one meeting track (`kind` is the track).
+    /// Values: `audio`, `sec`.
+    static let diarization = "diarization"
 }
 
 /// Short value keys, because three hundred samples per series in a synced file
@@ -128,11 +136,42 @@ struct PerformanceSeries: Equatable, Sendable {
     /// it against months of the old behaviour.
     static let capacity = 300
 
+    /// Appends and keeps the ring in time order, so the trim drops the oldest
+    /// samples even when two apps on one device flush interleaved batches (one
+    /// app's pending samples can be older than what the other just wrote).
     mutating func append(contentsOf new: [PerformanceSample]) {
+        let wasSortedUpTo = samples.last?.t ?? .min
         samples.append(contentsOf: new)
+        if new.contains(where: { $0.t < wasSortedUpTo }) || !new.isSortedByTime {
+            // Stable: equal timestamps keep their arrival order.
+            samples = samples.enumerated()
+                .sorted { $0.element.t != $1.element.t ? $0.element.t < $1.element.t : $0.offset < $1.offset }
+                .map(\.element)
+        }
         if samples.count > Self.capacity {
             samples.removeFirst(samples.count - Self.capacity)
         }
+    }
+
+    /// Appends only the samples not already present (same time and values).
+    /// For carrying a row across folders, where the destination may already
+    /// hold some of the same history from an earlier connect.
+    mutating func appendDeduplicated(_ new: [PerformanceSample]) {
+        var seen = Set(samples.map(SampleIdentity.init))
+        let fresh = new.filter { seen.insert(SampleIdentity($0)).inserted }
+        append(contentsOf: fresh)
+    }
+
+    private struct SampleIdentity: Hashable {
+        var t: Int
+        var v: [String: Double]
+        init(_ sample: PerformanceSample) { t = sample.t; v = sample.v }
+    }
+}
+
+private extension Array where Element == PerformanceSample {
+    var isSortedByTime: Bool {
+        zip(self, dropFirst()).allSatisfy { $0.t <= $1.t }
     }
 }
 
@@ -177,13 +216,47 @@ struct PerformanceDeviceInfo: Equatable, Sendable {
 
     var memoryGB: Int { Int((Double(memoryBytes) / 1_073_741_824).rounded()) }
 
-    /// "M5 Pro, 48 GB" — the "Apple" prefix is on every chip we run on.
+    /// What the row key's hardware part is: the chip on a Mac, the raw model
+    /// identifier ("iPhone17,1") on iOS, where sysctl has no chip name. Raw,
+    /// never the readable name, so growing the name table can't fork a
+    /// device into a second row.
+    var keyHardware: String { chip.isEmpty ? hardwareModel : chip }
+
+    /// `<device id>|<hardware>|<RAM>GB`.
+    func rowKey(deviceID: String) -> String { "\(deviceID)|\(keyHardware)|\(memoryGB)GB" }
+
+    var isMac: Bool { platform == "macOS" }
+
+    /// "M5 Pro, 48 GB" — the "Apple" prefix is on every chip we run on. On iOS
+    /// "iPhone 16 Pro, 8 GB" where the model identifier is one we know.
     var hardwareLabel: String {
         var chipLabel = chip
         if chipLabel.hasPrefix("Apple ") { chipLabel.removeFirst("Apple ".count) }
-        if chipLabel.isEmpty { chipLabel = hardwareModel.isEmpty ? platform : hardwareModel }
+        if chipLabel.isEmpty {
+            chipLabel = PerformanceDeviceNames.readable(hardwareModel)
+                ?? (hardwareModel.isEmpty ? platform : hardwareModel)
+        }
         return memoryBytes > 0 ? "\(chipLabel), \(memoryGB) GB" : chipLabel
     }
+}
+
+/// Readable names for the iPhone model identifiers `hw.machine` reports.
+/// Display only — the identifier itself is what keys a row. Covers the
+/// phones that can run Apple Intelligence plus the generation before;
+/// anything else shows its identifier.
+enum PerformanceDeviceNames {
+    static func readable(_ identifier: String) -> String? { table[identifier] }
+
+    private static let table: [String: String] = [
+        "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
+        "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max",
+        "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus",
+        "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+        "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max",
+        "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus", "iPhone17,5": "iPhone 16e",
+        "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max",
+        "iPhone18,3": "iPhone 17", "iPhone18,4": "iPhone Air",
+    ]
 }
 
 /// One device's row in `performance.json`.
@@ -198,14 +271,22 @@ struct PerformanceDeviceRecord: Equatable, Sendable {
     }
 
     /// Appends into each series' ring, creating series as needed.
-    mutating func append(_ pending: [PerformanceSeriesKey: [PerformanceSample]], now: Int) {
+    /// `deduplicate` skips samples the series already holds (same time and
+    /// values) — for adopting a row that may overlap this one.
+    mutating func append(_ pending: [PerformanceSeriesKey: [PerformanceSample]], now: Int,
+                         deduplicate: Bool = false) {
         for (key, samples) in pending where !samples.isEmpty {
-            if let index = series.firstIndex(where: { $0.key == key }) {
-                series[index].append(contentsOf: samples)
+            let index: Int
+            if let existing = series.firstIndex(where: { $0.key == key }) {
+                index = existing
             } else {
-                var fresh = PerformanceSeries(key: key, samples: [])
-                fresh.append(contentsOf: samples)
-                series.append(fresh)
+                series.append(PerformanceSeries(key: key, samples: []))
+                index = series.count - 1
+            }
+            if deduplicate {
+                series[index].appendDeduplicated(samples)
+            } else {
+                series[index].append(contentsOf: samples)
             }
         }
         lastUpdated = now

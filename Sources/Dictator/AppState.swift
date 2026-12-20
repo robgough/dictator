@@ -71,8 +71,8 @@ final class AppState {
     func bootstrap() {
         MicLog.installUncaughtExceptionLogger()
         // Before anything can load a model or run a pass, so the launch
-        // preload's cold loads are counted. Dictator only: the engines that
-        // record are shared with Dictator Meetings, which never starts it.
+        // preload's cold loads are counted. Dictator Meetings starts it too,
+        // with this app's device id, so both apps fill one row for this Mac.
         PerformanceStore.shared.start(directory: SyncedStorage.directory)
         // Bound MLX's GPU buffer cache. The default `cacheLimit` mirrors
         // `memoryLimit`, which on systems with abundant RAM (32+ GB) lets

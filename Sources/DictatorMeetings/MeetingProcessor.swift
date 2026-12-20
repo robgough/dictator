@@ -208,20 +208,28 @@ final class MeetingProcessor {
                             return raw
                         }.value
                     }
+                    let started = ContinuousClock.now
                     micDiar = try await DiarizerServiceHolder.shared.diarize(
                         samples: micDiarSamples,
                         modelID: diarizationModelID,
                         trackLabel: "mic"
                     )
+                    MeetingsPerformance.recordAudio(category: PerformanceCategory.diarization,
+                                                    model: diarizationModelID, kind: "mic",
+                                                    samples: micDiarSamples.count, since: started)
                 }
                 // Half-way bump so the progress UI moves between the two tracks.
                 onProgress(.diarizing, 0.5)
                 if !systemTimedWords.isEmpty, !systemSamples.isEmpty {
+                    let started = ContinuousClock.now
                     systemDiar = try await DiarizerServiceHolder.shared.diarize(
                         samples: systemSamples,
                         modelID: diarizationModelID,
                         trackLabel: "system"
                     )
+                    MeetingsPerformance.recordAudio(category: PerformanceCategory.diarization,
+                                                    model: diarizationModelID, kind: "system",
+                                                    samples: systemSamples.count, since: started)
                 }
                 onProgress(.diarizing, 1)
             } catch {
@@ -497,7 +505,13 @@ final class MeetingProcessor {
     /// caller can still emit a single coarse segment.
     private func transcribeSamples(_ samples: [Float], modelID: String) async throws -> ([TimedWord], String) {
         guard !samples.isEmpty else { return ([], "") }
+        // Loaded before the clock starts, so a cold load isn't timed as
+        // transcription (Settings → Performance).
+        try await MeetingParakeetServiceHolder.shared.ensureLoaded(modelID: modelID)
+        let started = ContinuousClock.now
         let words = try await MeetingParakeetServiceHolder.shared.transcribeWithTimestamps(samples: samples, modelID: modelID)
+        MeetingsPerformance.recordAudio(category: PerformanceCategory.meetingSpeech, model: modelID,
+                                        kind: "post", samples: samples.count, since: started)
         if !words.isEmpty { return (words, "") }
         let text = try await MeetingParakeetServiceHolder.shared.transcribe(samples: samples, modelID: modelID)
         return ([], text.trimmingCharacters(in: .whitespacesAndNewlines))

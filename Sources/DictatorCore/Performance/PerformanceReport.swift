@@ -51,6 +51,24 @@ struct PerformanceReport: Equatable, Sendable {
         var lastUsed: Int
     }
 
+    /// Dictator Meetings' long-audio work: transcribing a meeting (live or
+    /// after the call) and diarizing a track. One row per model and phase.
+    struct MeetingAudioRow: Equatable, Sendable, Identifiable {
+        var id: String { category + "/" + phase + "/" + model }
+        var category: String
+        var model: String
+        /// `live`/`post` for transcription; empty for diarization, whose
+        /// tracks pool (the work per second of audio doesn't depend on whose
+        /// voice it is).
+        var phase: String
+        var count: Int
+        /// Seconds of audio per run.
+        var audio: PerformanceSummary?
+        var seconds: PerformanceSummary?
+        var realTimeFactor: PerformanceSummary?
+        var lastUsed: Int
+    }
+
     /// The kinds a model's summary row takes its first-token and per-call
     /// figures from: the dictation passes. Those two depend on the prompt far
     /// more than on the model, so pooling a 4-token paragraph reply with a
@@ -61,8 +79,9 @@ struct PerformanceReport: Equatable, Sendable {
     var llms: [LLMModel] = []
     var speech: [SpeechRow] = []
     var dictation: [DictationRow] = []
+    var meetingAudio: [MeetingAudioRow] = []
 
-    var isEmpty: Bool { llms.isEmpty && speech.isEmpty && dictation.isEmpty }
+    var isEmpty: Bool { llms.isEmpty && speech.isEmpty && dictation.isEmpty && meetingAudio.isEmpty }
 
     init(record: PerformanceDeviceRecord) {
         let byCategory = Dictionary(grouping: record.series, by: \.key.category)
@@ -93,7 +112,11 @@ struct PerformanceReport: Equatable, Sendable {
                     lastUsed: samples.map(\.t).max() ?? 0)
             }
             let all = series.flatMap(\.samples)
-            let passes = series.filter { Self.dictationPassKinds.contains($0.key.kind) }.flatMap(\.samples)
+            // A model that has never run a dictation pass (one only Meetings
+            // or the iPhone uses) times its row over everything it did run,
+            // rather than showing dashes.
+            let dictationPasses = series.filter { Self.dictationPassKinds.contains($0.key.kind) }.flatMap(\.samples)
+            let passes = dictationPasses.isEmpty ? all : dictationPasses
             let kinds = Dictionary(grouping: series, by: \.key.kind)
                 .map { kind, s in row(s.flatMap(\.samples), kind: kind) }
                 .sorted { $0.count != $1.count ? $0.count > $1.count : ($0.kind ?? "") < ($1.kind ?? "") }
@@ -143,5 +166,25 @@ struct PerformanceReport: Equatable, Sendable {
                 lastUsed: warm.map(\.t).max() ?? 0)
         }
         .sorted { $0.lastUsed > $1.lastUsed }
+
+        func audioRows(_ category: String, byPhase: Bool) -> [MeetingAudioRow] {
+            let grouped = Dictionary(grouping: byCategory[category] ?? [],
+                                     by: { (byPhase ? $0.key.kind : "") + "/" + $0.key.model })
+            return grouped.values.compactMap { series in
+                guard let first = series.first else { return nil }
+                let samples = series.flatMap(\.samples)
+                guard !samples.isEmpty else { return nil }
+                return MeetingAudioRow(
+                    category: category, model: first.key.model, phase: byPhase ? first.key.kind : "",
+                    count: samples.count,
+                    audio: PerformanceStats.summary(samples.compactMap { $0[PerformanceValue.audioSeconds] }),
+                    seconds: PerformanceStats.summary(samples.compactMap { $0[PerformanceValue.seconds] }),
+                    realTimeFactor: PerformanceStats.summary(samples.compactMap(PerformanceStats.realTimeFactor)),
+                    lastUsed: samples.map(\.t).max() ?? 0)
+            }
+            .sorted { $0.lastUsed > $1.lastUsed }
+        }
+        meetingAudio = audioRows(PerformanceCategory.meetingSpeech, byPhase: true)
+            + audioRows(PerformanceCategory.diarization, byPhase: false)
     }
 }

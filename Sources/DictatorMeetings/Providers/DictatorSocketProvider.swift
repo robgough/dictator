@@ -110,7 +110,10 @@ final class DictatorSocketProvider: MeetingLLM {
             maxTokens: max(1, maxTokens),
             temperature: temperature,
             priority: .background,
-            client: Self.clientIdentifier
+            client: Self.clientIdentifier,
+            // So Dictator, which runs the model and records the timing, files
+            // it under what the call was for rather than one "Meetings" bucket.
+            kind: PerformanceContext.llmKind
         )
 
         var attempt = 0

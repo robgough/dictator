@@ -13,10 +13,20 @@ import Foundation
 /// we can swap the implementation for the exact call without
 /// touching the call sites.
 enum AppleFoundationTokenAccounting {
+    /// Also files the call's wall clock and character counts under
+    /// Stats → Performance (`kind` is what it was for). Characters, not
+    /// tokens: the estimate above is fine for a lifetime total but would
+    /// dress a guess up as a measured rate.
     @MainActor
-    static func record(promptCharCount: Int, responseCharCount: Int) {
+    static func record(promptCharCount: Int, responseCharCount: Int,
+                       kind: String, since started: ContinuousClock.Instant) {
         let approxIn = max(0, promptCharCount) / 4
         let approxOut = max(0, responseCharCount) / 4
         UsageStatsStore.shared.recordLLMTokens(in: approxIn, out: approxOut)
+        PerformanceStore.shared.recordLLM(model: PerformanceModel.apple, defaultKind: kind, [
+            PerformanceValue.seconds: started.duration(to: .now).inSeconds,
+            PerformanceValue.promptChars: Double(max(0, promptCharCount)),
+            PerformanceValue.outputChars: Double(max(0, responseCharCount)),
+        ])
     }
 }

@@ -319,8 +319,11 @@ final class LocalLLMServer {
         do {
             // Filed as Meetings' work in Settings → Usage → Performance: it ran
             // on this Mac's model, so it's a real figure, but a note-writing
-            // prompt is nothing like a dictation pass.
-            let result = try await PerformanceContext.$llmKind.withValue(PerformanceLLMKind.meetings) {
+            // prompt is nothing like a dictation pass. Under the client's kind
+            // when it's one we know, since it becomes a key in a synced file.
+            let kind = request.kind.flatMap { PerformanceLLMKind.meetingKinds.contains($0) ? $0 : nil }
+                ?? PerformanceLLMKind.meetings
+            let result = try await PerformanceContext.$llmKind.withValue(kind) {
                 try await LLMScheduler.shared.run(.background) { () -> LLMCompletionResult in
                     if let reporting = engine as? LLMUsageReporting {
                         return try await reporting.completeReportingUsage(system: system, user: user,

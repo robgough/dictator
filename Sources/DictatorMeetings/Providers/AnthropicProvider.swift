@@ -99,13 +99,14 @@ final class AnthropicProvider: MeetingLLM {
             throw MeetingLLMError.transport("Couldn't encode the request: \(error.localizedDescription)")
         }
 
+        let started = ContinuousClock.now
         let response = try await CloudHTTP.sendWithRetry(
             request,
             providerName: displayName,
             cancellation: cancellation
         )
         guard response.isSuccess else { throw httpError(response) }
-        return try parseMessage(response.data)
+        return try parseMessage(response.data, started: started)
     }
 
     /// `GET /v1/models` — cheap, authenticated, and it tells us whether the
@@ -167,11 +168,12 @@ final class AnthropicProvider: MeetingLLM {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     }
 
-    private func parseMessage(_ data: Data) throws -> String {
+    private func parseMessage(_ data: Data, started: ContinuousClock.Instant) throws -> String {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw MeetingLLMError.transport("\(displayName) returned something that isn't JSON.")
         }
-        if let usage = object["usage"] as? [String: Any] {
+        let usage = object["usage"] as? [String: Any]
+        if let usage {
             let inTokens = (usage["input_tokens"] as? Int) ?? 0
             let outTokens = (usage["output_tokens"] as? Int) ?? 0
             UsageStatsStore.shared.recordLLMTokens(in: inTokens, out: outTokens)
@@ -193,6 +195,9 @@ final class AnthropicProvider: MeetingLLM {
             }
             throw MeetingLLMError.emptyResponse(displayName)
         }
+        MeetingsPerformance.recordCloud(
+            model: PerformanceModel.cloud("anthropic", modelID), since: started,
+            promptTokens: usage?["input_tokens"] as? Int, outputTokens: usage?["output_tokens"] as? Int)
         return cleaned
     }
 

@@ -17,6 +17,11 @@ import Foundation
 ///    Mac's figures. The caller keeps its samples and tries again later.
 /// 3. **Samples merge into what's on disk**, read fresh at every write, so a
 ///    sample recorded before anything was loaded can't replace the row.
+/// 4. **Two apps on one Mac share a row.** Dictator and Dictator Meetings
+///    both write this device's row; `PerformanceStore` holds a per-Mac file
+///    lock across read, merge and write so neither can write over the other's
+///    fresh samples with a stale read. Merging appends, so whichever writes
+///    second simply adds to what the first wrote.
 enum PerformanceFile {
     static let schemaVersion = 1
     static let filename = "performance.json"
@@ -32,7 +37,8 @@ enum PerformanceFile {
         deviceKey: String,
         info: PerformanceDeviceInfo,
         pending: [PerformanceSeriesKey: [PerformanceSample]],
-        now: Int
+        now: Int,
+        deduplicate: Bool = false
     ) throws -> Data {
         var top: [String: PerformanceJSON] = [:]
         if let existing {
@@ -54,7 +60,7 @@ enum PerformanceFile {
         }
         // The name, OS and app version move; keep the row describing today.
         record.info = info
-        record.append(pending, now: now)
+        record.append(pending, now: now, deduplicate: deduplicate)
 
         devices[deviceKey] = try JSONDecoder().decode(PerformanceJSON.self, from: JSONEncoder().encode(record))
         top["devices"] = .object(devices)
@@ -68,6 +74,16 @@ enum PerformanceFile {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(top)
+    }
+
+    /// One device's series out of a file, as pending samples — for carrying
+    /// that device's row into another folder's file with `merged(…,
+    /// deduplicate: true)`. Empty when the file or the row won't decode.
+    static func series(of deviceKey: String, in data: Data) -> [PerformanceSeriesKey: [PerformanceSample]] {
+        guard let record = (try? devices(in: data))?[deviceKey] else { return [:] }
+        var out: [PerformanceSeriesKey: [PerformanceSample]] = [:]
+        for series in record.series { out[series.key, default: []].append(contentsOf: series.samples) }
+        return out
     }
 
     /// Every device's row, for display. A row that won't decode is skipped,

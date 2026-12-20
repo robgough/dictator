@@ -57,13 +57,16 @@ final class AppleFoundationProvider: MeetingLLM {
                   temperature: Double,
                   cancellation: @Sendable @escaping () -> Bool) async throws -> String {
         try await prepare()
-        return try await MeetingLLMCancellation.runCancellable(cancellation) {
-            try await AppleFoundationLLMServiceHolder.shared.complete(
-                system: system,
-                user: user,
-                maxTokens: max(1, maxTokens),
-                temperature: temperature
-            )
+        // Timed by the engine, under the caller's kind (or "Meetings").
+        return try await MeetingsPerformance.llm(PerformanceContext.llmKind ?? PerformanceLLMKind.meetings) {
+            try await MeetingLLMCancellation.runCancellable(cancellation) {
+                try await AppleFoundationLLMServiceHolder.shared.complete(
+                    system: system,
+                    user: user,
+                    maxTokens: max(1, maxTokens),
+                    temperature: temperature
+                )
+            }
         }
     }
 

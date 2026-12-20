@@ -495,7 +495,7 @@ final class RecordingViewModel {
         let generation = beginProcessing()
         let originalText = transcript
         do {
-            let rawInstruction = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let rawInstruction = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             // See `stopRecording` — successful transcribe proves the
             // model loaded, so keep the bridge in sync even when the
@@ -872,6 +872,47 @@ final class RecordingViewModel {
     /// substitutions so the model sees cue-resolved text; failures swallow
     /// silently — the user already has a working transcript and we don't want
     /// a cleanup hiccup to error out the whole recording.
+    /// `parakeet.transcribe`, timed for Stats → Performance. Only a warm call
+    /// is filed as transcription — one that had to load the model first
+    /// would be timing the load — and only when the capture wasn't cancelled
+    /// or superseded meanwhile. Audio seconds are what the engine was handed.
+    private func transcribeMeasured(_ samples: [Float], generation: Int) async throws -> String {
+        let warm = parakeet.currentModelID == selectedModelID && !parakeet.isLoading
+        lastTranscribeWasCold = !warm
+        let started = ContinuousClock.now
+        let text = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+        if warm, generation == processingGeneration, !Task.isCancelled {
+            PerformanceStore.shared.record(
+                PerformanceSeriesKey(category: PerformanceCategory.speech, model: selectedModelID, kind: "parakeet"),
+                [PerformanceValue.seconds: started.duration(to: .now).inSeconds,
+                 PerformanceValue.audioSeconds: Double(samples.count) / 16_000])
+        }
+        return text
+    }
+
+    /// Set by `transcribeMeasured`: the last capture had to load the model.
+    private var lastTranscribeWasCold = false
+
+    /// Release to text ready, for a dictation (not an assist). Filed like the
+    /// Mac's: under the LLM that ran (`apple` when Tidy is on, else `none`),
+    /// the speech model, and the style (`tidy` or `raw`). Cold-loaded runs are
+    /// marked so the report leaves them out.
+    private func recordEndToEnd(since releasedAt: ContinuousClock.Instant, samples: Int, output: String,
+                                generation: Int) {
+        guard generation == processingGeneration, !output.isEmpty else { return }
+        let tidy = UserDefaults.standard.bool(forKey: DictatorIOSSettings.foundationCleanupKey)
+            && AppleFoundationAssist.isAvailable
+        PerformanceStore.shared.record(
+            PerformanceSeriesKey(category: PerformanceCategory.dictation,
+                                 model: tidy ? PerformanceModel.apple : PerformanceModel.none,
+                                 secondary: selectedModelID,
+                                 kind: tidy ? PerformanceLLMKind.tidy : "raw"),
+            [PerformanceValue.seconds: releasedAt.duration(to: .now).inSeconds,
+             PerformanceValue.audioSeconds: Double(samples) / 16_000,
+             PerformanceValue.words: Double(UsageStatsStore.wordCount(output)),
+             PerformanceValue.coldLoad: lastTranscribeWasCold ? 1 : 0])
+    }
+
     private func processTranscript(_ raw: String) async -> String {
         // Nothing said. Don't hand an empty string to the Apple model —
         // it has nothing to tidy and can take seconds to say so.
@@ -972,7 +1013,7 @@ final class RecordingViewModel {
         transcribingStartedAt = Date()
         let generation = beginProcessing()
         do {
-            let raw = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let raw = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             if !isModelLoaded {
                 isModelLoaded = true
@@ -1081,7 +1122,7 @@ final class RecordingViewModel {
         transcribingStartedAt = Date()
         let generation = beginProcessing()
         do {
-            let raw = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let raw = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             if !isModelLoaded {
                 isModelLoaded = true
@@ -1156,7 +1197,7 @@ final class RecordingViewModel {
         transcribingStartedAt = Date()
         let generation = beginProcessing()
         do {
-            let raw = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let raw = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             if !isModelLoaded {
                 isModelLoaded = true
@@ -1247,7 +1288,7 @@ final class RecordingViewModel {
         let hasSelection = (sel?.length ?? 0) > 0 && (sel!.location + sel!.length) <= (fullText as NSString).length
         let targetText = hasSelection ? (fullText as NSString).substring(with: sel!) : fullText
         do {
-            let rawInstruction = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let rawInstruction = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             if !isModelLoaded {
                 isModelLoaded = true
@@ -1310,6 +1351,7 @@ final class RecordingViewModel {
     private func stopRecordingWork() async {
         guard status.isCapturing, !isDrainingCapture else { return }
         if isKeyboardCapture { return await stopKeyboardCapture() }
+        let releasedAt = ContinuousClock.now
         guard let samples = await drainRecorder() else { return }
         pressFeedback.impactOccurred()
         guard !samples.isEmpty else {
@@ -1324,7 +1366,7 @@ final class RecordingViewModel {
         let generation = beginProcessing()
 
         do {
-            let raw = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let raw = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             // A successful transcribe proves the model is loaded —
             // `transcribe` itself calls `ensureLoaded` and would have
@@ -1339,6 +1381,7 @@ final class RecordingViewModel {
             }
             let processed = await processTranscript(raw)
             guard generation == processingGeneration else { return }
+            recordEndToEnd(since: releasedAt, samples: samples.count, output: processed, generation: generation)
 
             mergeTranscribed(processed)
             deliverKeyboardResult(text: processed, error: nil)
@@ -1709,6 +1752,7 @@ final class RecordingViewModel {
     private func stopKeyboardCaptureWork() async {
         guard status.isCapturing, !isDrainingCapture else { return }
         let assist = recordingMode == .keyboardAssist
+        let releasedAt = ContinuousClock.now
         guard let samples = await drainRecorder() else { return }
         guard !samples.isEmpty else {
             deliverKeyboardResult(text: nil, error: nil)
@@ -1720,7 +1764,7 @@ final class RecordingViewModel {
         transcribingStartedAt = Date()
         let generation = beginProcessing()
         do {
-            let raw = try await parakeet.transcribe(samples: samples, modelID: selectedModelID)
+            let raw = try await transcribeMeasured(samples, generation: generation)
             guard generation == processingGeneration else { return }
             if !isModelLoaded {
                 isModelLoaded = true
@@ -1746,6 +1790,7 @@ final class RecordingViewModel {
             } else {
                 output = await processTranscript(raw)
                 guard generation == processingGeneration else { return }
+                recordEndToEnd(since: releasedAt, samples: samples.count, output: output, generation: generation)
                 if !output.isEmpty {
                     DictationHistoryStore.shared.append(output, raw: raw, mode: .dictation)
                     UsageStatsStore.shared.record(

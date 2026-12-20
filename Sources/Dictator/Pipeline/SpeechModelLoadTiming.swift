@@ -3,8 +3,8 @@ import Foundation
 /// Speech-model loads, timed for Settings → Usage → Performance.
 ///
 /// Timed at the callers rather than inside the three services because
-/// `ParakeetService` lives in DictatorCore and ships to iOS, which has no
-/// performance store. The two callers that load cold are the launch preload
+/// `ParakeetService` lives in DictatorCore and is shared with iOS and with
+/// Dictator Meetings, which time their own work. The two callers that load cold are the launch preload
 /// and the pipeline's `loadSpeechModelIfNeeded`; both come through here.
 @MainActor
 enum SpeechModelLoadTiming {

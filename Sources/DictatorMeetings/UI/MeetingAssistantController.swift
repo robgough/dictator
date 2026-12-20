@@ -186,10 +186,10 @@ final class MeetingAssistantController {
                 userName: userName, budgetCharacters: budget)
             do {
                 try await provider.prepare()
-                let reply = try await provider.complete(
+                let reply = try await MeetingsPerformance.llm(PerformanceLLMKind.meetingChat) { try await provider.complete(
                     system: prompt.system, user: prompt.user,
                     maxTokens: maxReply, temperature: 0.3,
-                    cancellation: { Task.isCancelled })
+                    cancellation: { Task.isCancelled }) }
                 guard !Task.isCancelled else { return }
                 let parsed = MeetingChatPrompt.parse(reply)
                 messages.append(MeetingChatMessage(role: .assistant, text: parsed.text, proposedNotes: parsed.notes))

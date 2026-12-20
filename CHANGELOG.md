@@ -25,6 +25,7 @@ entries as plain bullet lines.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
 - If you switch apps while dictating, your text now goes back to the app and window you started in rather than the one in front when you finish; an assistant replace returns to the app holding the selection too. While you are in another app, the HUD shows the icon of the one your text is going to. Turn it off with Paste into the app you started in, in Settings → General.
 - Settings → Usage now shows how fast each model really runs on your Mac: tokens a second, time to the first word, seconds per pass and load time for the AI models, transcription time for the speech models, and how long a dictation takes from letting go of the key to the text arriving, as typical and slow-case figures. Each Mac keeps its own figures, and if you sync several you can switch between them.
+- Settings → Usage → Performance now includes Dictator Meetings' work on the same Mac: meeting notes by kind (live, final, speaker names, coach), meeting transcription and speaker detection speeds, and cloud models' time per call. An iPhone connected to the same synced folder shows up as its own device.
 
 ## v2026.10.0 — 2026-10-28
 

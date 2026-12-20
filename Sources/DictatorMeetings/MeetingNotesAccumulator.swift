@@ -365,12 +365,12 @@ final class MeetingNotesAccumulator {
         """
 
         do {
-            let result = try await provider.assist(
+            let result = try await MeetingsPerformance.llm(PerformanceLLMKind.coachChecklist) { try await provider.assist(
                 selection: selection,
                 instruction: "Which numbered key points did the NEW TRANSCRIPT clearly address? Output only DONE lines, or nothing.",
                 systemPrompt: Self.checklistPrompt,
                 cancellation: { Task.isCancelled }
-            )
+            ) }
             guard !stopped else { return }
             let doneNumbers = Self.parseDone(LLMTextUtilities.clean(result.text))
             let ids = doneNumbers.compactMap { n -> String? in
@@ -427,7 +427,7 @@ final class MeetingNotesAccumulator {
         """
 
         do {
-            let result = try await provider.assist(
+            let result = try await MeetingsPerformance.llm(PerformanceLLMKind.notesLive) { try await provider.assist(
                 selection: selection,
                 instruction: "Fold the new transcript into the notes: reuse an existing heading when the point belongs to it, otherwise add a new one. Output markdown headings + bullets for the NEW points only, or nothing.",
                 systemPrompt: Self.livePrompt,
@@ -435,7 +435,7 @@ final class MeetingNotesAccumulator {
                 // so task cancellation is the stop signal (and it's safe to
                 // read from this @Sendable closure, unlike main-actor state).
                 cancellation: { Task.isCancelled }
-            )
+            ) }
             guard !stopped else { return }
             let incoming = Self.parseGroups(LLMTextUtilities.clean(result.text))
             guard !incoming.isEmpty else { return }
@@ -492,12 +492,12 @@ final class MeetingNotesAccumulator {
         """
 
         do {
-            let result = try await provider.assist(
+            let result = try await MeetingsPerformance.llm(PerformanceLLMKind.notesLiveFix) { try await provider.assist(
                 selection: selection,
                 instruction: "Review the numbered notes against the recent transcript. Output ONLY the DROP/EDIT corrections the recent transcript clearly justifies, or nothing at all.",
                 systemPrompt: Self.correctionPrompt,
                 cancellation: { Task.isCancelled }
-            )
+            ) }
             guard !stopped else { return }
             let corrections = Self.parseCorrections(LLMTextUtilities.clean(result.text))
             guard !corrections.isEmpty else { return }

@@ -9,7 +9,7 @@ import Sparkle
 /// limitations that forced Dictator's `SettingsShell` bite here.
 struct MeetingsSettingsView: View {
     enum Tab: String, Hashable {
-        case general, providers, models, meetings, about
+        case general, providers, models, meetings, performance, about
     }
 
     @State private var selection: Tab = .general
@@ -28,6 +28,9 @@ struct MeetingsSettingsView: View {
             MeetingsTab()
                 .tabItem { Label("Meetings", systemImage: "person.2.wave.2") }
                 .tag(Tab.meetings)
+            PerformanceTab()
+                .tabItem { Label("Performance", systemImage: "gauge.with.dots.needle.33percent") }
+                .tag(Tab.performance)
             AboutTab(updater: SparkleUpdater.controller.updater)
                 .tabItem { Label("About", systemImage: "info.circle") }
                 .tag(Tab.about)
@@ -953,6 +956,20 @@ private func formatModelSize(_ mb: Int) -> String {
 private struct MeetingsTab: View {
     var body: some View {
         MeetingsPane()
+    }
+}
+
+// MARK: - Performance
+
+/// The same figures as Dictator's Settings → Usage → Performance: one file,
+/// and on this Mac one row that both apps add to.
+private struct PerformanceTab: View {
+    var body: some View {
+        ScrollView {
+            PerformanceReportView(title: "Performance", showsEmptyState: true)
+                .frame(maxWidth: .infinity, minHeight: 440, alignment: .top)
+                .padding(20)
+        }
     }
 }
 

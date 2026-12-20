@@ -47,12 +47,12 @@ enum MeetingCoachReportService {
             blocks.append("MEETING NOTES (context only — judge the metrics, not the notes):\n" + String(notes.prefix(6000)))
         }
 
-        let result = try await provider.assist(
+        let result = try await MeetingsPerformance.llm(PerformanceLLMKind.coachReport) { try await provider.assist(
             selection: blocks.joined(separator: "\n\n"),
             instruction: "Write the coach report on how Me handled this meeting.",
             systemPrompt: settings.effectiveMeetingCoachPrompt,
             cancellation: { false }
-        )
+        ) }
         let markdown = LLMTextUtilities.clean(result.text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !markdown.isEmpty else { throw ReportError.noCoachData }

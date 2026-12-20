@@ -234,12 +234,12 @@ enum MeetingSummaryService {
             selection += "\n\n--- USER'S OWN NOTES (typed by the person who recorded this meeting) ---\n\(pad)"
             instruction += " The USER'S OWN NOTES at the end were typed live by the person who recorded the meeting: treat the facts, names, owners, decisions, and figures in them as AUTHORITATIVE — weave every point from them into the relevant sections, and when they conflict with the transcript, prefer the user's version. Do NOT create a separate section for them and do NOT quote them verbatim as a block."
         }
-        let result = try await provider.assist(
+        let result = try await MeetingsPerformance.llm(PerformanceLLMKind.notesFinal) { try await provider.assist(
             selection: selection,
             instruction: instruction,
             systemPrompt: systemPrompt,
             cancellation: { Task.isCancelled }
-        )
+        ) }
         return result.text
     }
 
@@ -263,12 +263,12 @@ enum MeetingSummaryService {
         for chunk in chunks {
             try Task.checkCancellation()
             let rendered = renderSegments(chunk, speakers: speakers)
-            let result = try await provider.assist(
+            let result = try await MeetingsPerformance.llm(PerformanceLLMKind.notesWindow) { try await provider.assist(
                 selection: rendered,
                 instruction: "This is ONE window of a longer meeting. Write Markdown notes covering ONLY this window, using the same sections and rules as the system prompt. Output ONLY the Markdown.",
                 systemPrompt: systemPrompt,
                 cancellation: { Task.isCancelled }
-            )
+            ) }
             partials.append(result.text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
 
@@ -309,13 +309,13 @@ enum MeetingSummaryService {
             instruction += " The USER'S OWN NOTES at the end were typed live by the person who recorded the meeting: treat the facts, names, owners, decisions, and figures in them as AUTHORITATIVE — weave every point from them into the relevant sections, and when they conflict with the per-window notes, prefer the user's version. Do NOT create a separate section for them and do NOT quote them verbatim as a block."
         }
 
-        let finalResult = try await provider.assist(
+        let finalResult = try await MeetingsPerformance.llm(PerformanceLLMKind.notesMerge) { try await provider.assist(
             selection: merged,
             instruction: instruction,
             systemPrompt: systemPrompt,
             maxTokens: provider.mergeReplyCap,
             cancellation: { Task.isCancelled }
-        )
+        ) }
         return finalResult.text
     }
 
@@ -359,12 +359,12 @@ enum MeetingSummaryService {
                 guard group.count > 1 else { next.append(group[0]); continue }
                 let joined = group.enumerated().map { "PART \($0.offset + 1) OF \(group.count):\n\($0.element)" }
                     .joined(separator: "\n\n---\n\n")
-                let result = try await provider.assist(
+                let result = try await MeetingsPerformance.llm(PerformanceLLMKind.notesMerge) { try await provider.assist(
                     selection: joined,
                     instruction: "The selection contains notes from consecutive parts of a long meeting, in order. Merge them into ONE set of notes for this stretch of the meeting, in the section shape the system prompt specifies. Keep every distinct point and every owner exactly as written; only collapse genuine duplicates. This is one stretch, not the whole meeting, so do not write an overall summary. Output ONLY the Markdown.",
                     systemPrompt: systemPrompt,
                     maxTokens: provider.mergeReplyCap,
-                    cancellation: { Task.isCancelled })
+                    cancellation: { Task.isCancelled }) }
                 next.append(result.text.trimmingCharacters(in: .whitespacesAndNewlines))
             }
             level = next
@@ -501,12 +501,12 @@ enum MeetingSummaryService {
         let result: AssistantResult
         do {
             try await provider.prepare()
-            result = try await provider.assist(
+            result = try await MeetingsPerformance.llm(PerformanceLLMKind.meetingType) { try await provider.assist(
                 selection: lead,
                 instruction: "Classify this meeting. Output ONLY the single best-matching keyword from the list in the system prompt — nothing else.",
                 systemPrompt: typeDetectionPrompt(candidates: candidates),
                 cancellation: { Task.isCancelled }
-            )
+            ) }
         } catch {
             return nil
         }
@@ -585,12 +585,12 @@ enum MeetingSummaryService {
 
         let result: AssistantResult
         do {
-            result = try await provider.assist(
+            result = try await MeetingsPerformance.llm(PerformanceLLMKind.meetingTitle) { try await provider.assist(
                 selection: lead,
                 instruction: "Suggest a concise title for this meeting based on what's said. Output ONLY the title — nothing else.",
                 systemPrompt: titleSuggestionPrompt,
                 cancellation: { Task.isCancelled }
-            )
+            ) }
         } catch {
             return nil
         }

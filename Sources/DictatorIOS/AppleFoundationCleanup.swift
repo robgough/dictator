@@ -106,12 +106,14 @@ enum AppleFoundationCleanup {
         // The prompt instructs the model to ignore the wrapping in its
         // output.
         let wrapped = "<TRANSCRIPT>\(text)</TRANSCRIPT>"
+        let started = ContinuousClock.now
         let response = try await AppleIntelligenceModel.respond(
             instructions: systemPrompt, prompt: wrapped, options: options
         )
         AppleFoundationTokenAccounting.record(
             promptCharCount: systemPrompt.count + wrapped.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            kind: PerformanceLLMKind.tidy, since: started
         )
         var cleaned = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
 

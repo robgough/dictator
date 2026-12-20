@@ -62,6 +62,14 @@ struct DictatorIOSApp: App {
         // shared folder it lives device-local in the sandbox; the Scratchpad
         // tab nudges the user to connect one. bootstrap() reloads from disk.
         ScratchpadModel.shared.bootstrap(customDirectory: sharedFolder)
+        // Speed figures (Stats → Performance) live beside stats.json: the
+        // app container, or the shared folder when one is connected, where
+        // they join the Mac's file as this phone's own row.
+        PerformanceStore.shared.start(directory: sharedFolder ?? AppSupportPaths.dictator)
+        // The debounced write may never fire once the app is suspended.
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
+        ) { _ in PerformanceStore.shared.flushSoon() }
     }
 
     var body: some Scene {

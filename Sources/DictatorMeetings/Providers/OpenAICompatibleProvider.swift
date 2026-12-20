@@ -73,6 +73,8 @@ final class OpenAICompatibleProvider: MeetingLLM {
         // double the room, up to the model's own limit.
         var cap = maxTokens
         var retriedForRoom = false
+        // Wall clock across retries: what the meeting actually waited.
+        let started = ContinuousClock.now
         for _ in 0..<4 {
             let body = requestBody(system: system, user: user, maxTokens: cap, temperature: temperature)
             let request = try makeRequest(url: url, key: key, body: body)
@@ -83,7 +85,7 @@ final class OpenAICompatibleProvider: MeetingLLM {
             )
             if response.isSuccess {
                 do {
-                    return try parseCompletion(response.data)
+                    return try parseCompletion(response.data, started: started)
                 } catch let ranOut as RanOutBeforeWriting {
                     let bigger = min(cap * 2, maxOutputTokens)
                     if !retriedForRoom, bigger > cap {
@@ -220,11 +222,12 @@ final class OpenAICompatibleProvider: MeetingLLM {
 
     // MARK: - Response parsing
 
-    private func parseCompletion(_ data: Data) throws -> String {
+    private func parseCompletion(_ data: Data, started: ContinuousClock.Instant) throws -> String {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw MeetingLLMError.transport("\(displayName) returned something that isn't JSON.")
         }
-        if let usage = object["usage"] as? [String: Any] {
+        let usage = object["usage"] as? [String: Any]
+        if let usage {
             let promptTokens = (usage["prompt_tokens"] as? Int) ?? 0
             let completionTokens = (usage["completion_tokens"] as? Int) ?? 0
             UsageStatsStore.shared.recordLLMTokens(in: promptTokens, out: completionTokens)
@@ -257,7 +260,20 @@ final class OpenAICompatibleProvider: MeetingLLM {
             }
             throw MeetingLLMError.emptyResponse(displayName)
         }
+        MeetingsPerformance.recordCloud(
+            model: PerformanceModel.cloud(performanceService, modelID), since: started,
+            promptTokens: usage?["prompt_tokens"] as? Int, outputTokens: usage?["completion_tokens"] as? Int)
         return cleaned
+    }
+
+    /// The service word a cloud model's speed is filed under — never the
+    /// base URL, which may be a private host.
+    private var performanceService: String {
+        switch preset {
+        case .openAI: return "openai"
+        case .openRouter: return "openrouter"
+        default: return "custom"
+        }
     }
 
     /// The reply stopped at the length cap with nothing written — caught by

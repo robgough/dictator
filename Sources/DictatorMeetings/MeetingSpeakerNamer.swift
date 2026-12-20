@@ -56,12 +56,12 @@ enum MeetingSpeakerNamer {
         let raw: String
         do {
             try await provider.prepare()
-            let result = try await provider.assist(
+            let result = try await MeetingsPerformance.llm(PerformanceLLMKind.speakers) { try await provider.assist(
                 selection: rendered,
                 instruction: "List the first names of the people TAKING PART in this conversation (the people who speak). Include a name only if it is actually spoken in the transcript. Exclude anyone only talked about but not speaking, and exclude character names, place names, and brands. Output ONLY a JSON array of first names, e.g. [\"Sam\", \"Priya\"]. Output [] if no participant names are clear.",
                 systemPrompt: nameExtractionPrompt,
                 cancellation: { Task.isCancelled }
-            )
+            ) }
             raw = result.text
         } catch {
             NSLog("[Dictator] Speaker-name inference failed: \(error)")
