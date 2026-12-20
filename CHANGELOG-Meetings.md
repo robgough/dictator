@@ -6,8 +6,6 @@ behaviour change — don't belong here. Style: a single sentence the user
 could read without context.
 
 At release time the workflow extracts the `## Unreleased` section, uses it
-
-- The Models tab now shows what each model can do: which speech models handle languages other than English, and which note-writing models can write meeting notes and keep other languages untranslated.
 as the GitHub Release body and the Sparkle "What's new" panel inside the
 app, then moves it under a `## v<version> — <date>` heading.
 
@@ -16,7 +14,7 @@ keep entries as plain bullet lines.
 
 ## Unreleased
 
-_No changes yet._
+- The Models tab now shows what each model can do: which speech models handle languages other than English, and which note-writing models can write meeting notes and keep other languages untranslated.
 
 ## v2026.10.0 — 2026-10-28
 
