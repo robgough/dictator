@@ -135,6 +135,14 @@ enum AppleFoundationCleanup {
             throw CleanupError.validationFailed
         }
 
+        // Language check. Apple's model turns short non-English dictation
+        // into English ("Dank je voor de hulp." → "Thanks for the help.") —
+        // a faithful-length translation every other guard here lets through.
+        if LanguageCheck.changedLanguage(input: text, output: cleaned) {
+            NSLog("[DictatorIOS] Tidy changed the language — reverting")
+            throw CleanupError.validationFailed
+        }
+
         // Length sanity check. Cleanup removes filler — the output
         // should be equal to or shorter than the input, with a small
         // allowance for things like inserted apostrophes. Anything

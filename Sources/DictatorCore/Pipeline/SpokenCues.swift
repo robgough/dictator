@@ -23,6 +23,11 @@ enum SpokenCues {
         /// cue table a dictation can be matched to (see
         /// `cueLanguage(for:spoken:among:)`). Empty means all of them.
         var languages: [DictationLanguage] = []
+        /// Leave the localised cue words that are also everyday words
+        /// (`LocalisedCue.ambiguous`) as words, for an LLM pass to decide from
+        /// the sentence. Set only when such a pass will run (or has run and
+        /// been accepted); otherwise the guard heuristics decide.
+        var deferAmbiguous: Bool = false
 
         static let all = Options()
         static let none = Options(
@@ -56,9 +61,9 @@ enum SpokenCues {
         if options.punctuation { s = protectNamedCues(in: s, into: &liftedCues) }
         if options.punctuation, let spoken = language,
            let cueLanguage = cueLanguage(for: text, spoken: spoken, among: options.languages) {
-            s = applyLocalisedCues(to: s, language: cueLanguage, lifted: &liftedCues)
+            s = applyLocalisedCues(to: s, language: cueLanguage, deferAmbiguous: options.deferAmbiguous, lifted: &liftedCues)
             for companion in companionCueLanguages(of: cueLanguage, among: options.languages) {
-                s = applyLocalisedCues(to: s, language: companion, lifted: &liftedCues)
+                s = applyLocalisedCues(to: s, language: companion, deferAmbiguous: options.deferAmbiguous, lifted: &liftedCues)
             }
         }
         if options.punctuation { s = applyMultiWordPunctuation(to: s) }

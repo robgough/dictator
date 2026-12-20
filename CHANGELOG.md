@@ -13,9 +13,10 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark.
+- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Polish "kropka", are left to the formatting model to judge from the sentence, so "een goed punt" keeps its point.
 - Tell Dictator which languages you dictate in, during setup or in Settings → General, so spoken punctuation follows the right one; a mode's own spoken language still wins.
 - Select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; with nothing selected, start with "spell". With Learn from my corrections on, the fix is offered as a dictionary rule.
+- A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them. Apple's model and the smaller Qwen did this to short non-English dictations.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
 
 ## v2026.10.0 — 2026-10-28

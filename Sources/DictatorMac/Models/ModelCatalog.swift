@@ -102,6 +102,16 @@ struct LLMModel: Identifiable, Hashable, Sendable {
     /// `ChatWireMessage`). Fed a bare `role: tool` message instead, both Gemma 4
     /// sizes loop forever — they never see the result.
     var chatCapable: Bool = false
+    /// Whether this model is trusted to decide the localised cue words that
+    /// are also everyday words — Dutch "punt" as a full stop or a point —
+    /// from the sentence (`SpokenCues.Options.deferAmbiguous`). Set only from
+    /// `scratch/ambiguous-cue-check`. Qwen 3.5 2B translated more non-English
+    /// dictations into English with the rule than without it (Polished: 17 of
+    /// 26, each one thrown out by `LanguageCheck` and its formatting lost), and
+    /// the legacy models weren't measured, so a model without this keeps the
+    /// patterns deciding. Apple's model isn't in the catalog; Pipeline's
+    /// `engineJudgesAmbiguousCues` opts it in.
+    var judgesAmbiguousCues: Bool = false
 }
 
 /// Catalogue entry for a Parakeet ASR variant. The `id` is also FluidAudio's
@@ -232,8 +242,8 @@ enum ModelCatalog {
         // would mean pulling another 7.7 GB. Re-measure if either ever becomes
         // a default.
         .init(id: "mlx-community/Qwen3.5-2B-4bit", displayName: "Qwen 3.5 2B (4-bit)", approxSizeMB: 1750, approxRAMMB: 1600, note: "Snappy; the light option", contextWindowTokens: 65_536, chatCapable: true),
-        .init(id: "mlx-community/Qwen3.5-4B-4bit", displayName: "Qwen 3.5 4B (4-bit)", approxSizeMB: 3060, approxRAMMB: 3000, note: "Recommended", contextWindowTokens: 65_536, chatCapable: true),
-        .init(id: "mlx-community/Qwen3.5-9B-4bit", displayName: "Qwen 3.5 9B (4-bit)", approxSizeMB: 5980, approxRAMMB: 5900, note: "Higher quality, and reads screenshots", contextWindowTokens: 65_536, meetingsCapable: true, visionCapable: true, chatCapable: true),
+        .init(id: "mlx-community/Qwen3.5-4B-4bit", displayName: "Qwen 3.5 4B (4-bit)", approxSizeMB: 3060, approxRAMMB: 3000, note: "Recommended", contextWindowTokens: 65_536, chatCapable: true, judgesAmbiguousCues: true),
+        .init(id: "mlx-community/Qwen3.5-9B-4bit", displayName: "Qwen 3.5 9B (4-bit)", approxSizeMB: 5980, approxRAMMB: 5900, note: "Higher quality, and reads screenshots", contextWindowTokens: 65_536, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true),
         // Gemma 4 runs on mlx-swift-lm's native gemma4 / gemma4_unified
         // architectures (3.31.4+). The checkpoints are multimodal — download
         // size includes vision/audio towers that are dropped at load, so
@@ -252,8 +262,8 @@ enum ModelCatalog {
         // same bit width. E4B uses the MXFP4 conversion (faster kernels, group
         // size 32); E2B's MXFP4 repo was an empty upload when this was written
         // (rechecked 2026-09-15, still empty), so it ships the affine 4-bit QAT.
-        .init(id: "mlx-community/gemma-4-E2B-it-qat-4bit", displayName: "Gemma 4 E2B QAT (4-bit)", approxSizeMB: 4400, approxRAMMB: 4000, note: "Gemini 3-derived; strong for its size", contextWindowTokens: 131_072, meetingsCapable: true),
-        .init(id: "mlx-community/gemma-4-E4B-it-qat-mxfp4", displayName: "Gemma 4 E4B QAT (MXFP4)", approxSizeMB: 6700, approxRAMMB: 6200, note: "Best quality; recommended for Meetings", contextWindowTokens: 131_072, meetingsCapable: true, chatCapable: true),
+        .init(id: "mlx-community/gemma-4-E2B-it-qat-4bit", displayName: "Gemma 4 E2B QAT (4-bit)", approxSizeMB: 4400, approxRAMMB: 4000, note: "Gemini 3-derived; strong for its size", contextWindowTokens: 131_072, meetingsCapable: true, judgesAmbiguousCues: true),
+        .init(id: "mlx-community/gemma-4-E4B-it-qat-mxfp4", displayName: "Gemma 4 E4B QAT (MXFP4)", approxSizeMB: 6700, approxRAMMB: 6200, note: "Best quality; recommended for Meetings", contextWindowTokens: 131_072, meetingsCapable: true, chatCapable: true, judgesAmbiguousCues: true),
         // Gemma 4 12B is the dense "unified" model: encoder-free multimodal,
         // 48 layers, full attention every 6th layer. It needs a 32 GB machine
         // to be comfortable, which is why no tier recommends it automatically —
@@ -267,7 +277,7 @@ enum ModelCatalog {
         // disappoints: `-qat-mxfp4` (same size, faster kernels) and
         // `-qat-OptiQ-4bit` (~9 GB, sensitivity-aware mixed precision, but a
         // third-party toolkit and very new). Both want an A/B before shipping.
-        .init(id: "mlx-community/gemma-4-12B-it-qat-4bit", displayName: "Gemma 4 12B QAT (4-bit)", approxSizeMB: 11020, approxRAMMB: 11000, note: "Highest quality; needs 32 GB", contextWindowTokens: 32_768, meetingsCapable: true, visionCapable: true, chatCapable: true),
+        .init(id: "mlx-community/gemma-4-12B-it-qat-4bit", displayName: "Gemma 4 12B QAT (4-bit)", approxSizeMB: 11020, approxRAMMB: 11000, note: "Highest quality; needs 32 GB", contextWindowTokens: 32_768, meetingsCapable: true, visionCapable: true, chatCapable: true, judgesAmbiguousCues: true),
 
         // Superseded (all September 2024 vintage). Kept so existing installs
         // keep working — see `isLegacy`. Hidden from the pickers unless

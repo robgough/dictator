@@ -110,6 +110,12 @@ extension SpokenCues {
         let pattern: String
         let output: String
         let role: CueRole
+        /// Non-empty for a cue word that is also an everyday word ("punt" is
+        /// a full stop and a point), spelled as spoken. Only a reader of the
+        /// sentence can tell which was meant, so when an LLM pass will run,
+        /// these are left for it (`Options.deferAmbiguous`) and the list goes
+        /// into its prompt (`ambiguousCueWords`).
+        var ambiguous: [String] = []
     }
 
     struct CueTable {
@@ -323,6 +329,18 @@ extension SpokenCues {
     struct CompiledCue {
         let regex: Regex<AnyRegexOutput>
         let output: String
+        /// For an ambiguous cue, the shapes still converted when deferring,
+        /// because the recogniser or the model already set the word apart
+        /// from its sentence (see `applyDetached`).
+        let detached: DetachedCue?
+        var ambiguous: Bool { detached != nil }
+    }
+
+    struct DetachedCue {
+        /// The word as a sentence of its own: "Дякую. Крапка. Побачимося".
+        let ownSentence: Regex<AnyRegexOutput>
+        /// The word after a comma, ending the dictation: "Hvala na pomoći, točka."
+        let commaAtEnd: Regex<AnyRegexOutput>
     }
 
     struct CompiledTable {
@@ -339,7 +357,9 @@ extension SpokenCues {
             guard let table = table(for: language) else { continue }
             out[language] = CompiledTable(
                 cues: table.cues.compactMap { cue in
-                    (try? Regex(source(for: cue)).ignoresCase()).map { CompiledCue(regex: $0, output: cue.output) }
+                    (try? Regex(source(for: cue)).ignoresCase()).map {
+                        CompiledCue(regex: $0, output: cue.output, detached: cue.ambiguous.isEmpty ? nil : detachedCue(for: cue))
+                    }
                 },
                 protected: table.protected.compactMap { try? Regex($0) }
             )
@@ -347,13 +367,47 @@ extension SpokenCues {
         return out
     }()
 
+    /// The cue words in `language`'s table (and its companions') that are also
+    /// everyday words, with the mark each stands for: what an LLM pass is told
+    /// to decide from context. Empty for a language without any.
+    static func ambiguousCueWords(for language: DictationLanguage,
+                                  among languages: [DictationLanguage] = []) -> [(word: String, mark: String)] {
+        var out: [(word: String, mark: String)] = []
+        for candidate in [language] + companionCueLanguages(of: language, among: languages) {
+            for cue in table(for: candidate)?.cues ?? [] {
+                for word in cue.ambiguous where !out.contains(where: { $0.word == word }) {
+                    out.append((word, cue.output))
+                }
+            }
+        }
+        return out
+    }
+
+    /// The formatter-prompt rule for `ambiguousCueWords`: which words to judge
+    /// and how. Nil when the language has none, so no prompt grows a rule it
+    /// can't use.
+    static func ambiguousCuePromptRule(for language: DictationLanguage,
+                                       among languages: [DictationLanguage] = []) -> String? {
+        let words = ambiguousCueWords(for: language, among: languages)
+        guard !words.isEmpty else { return nil }
+        let list = words.map { "\"\($0.word)\" → \"\($0.mark)\"" }.joined(separator: " ; ")
+        let name = language.label
+        return """
+        SPOKEN PUNCTUATION IN \(name.uppercased()): rule 1 applies to these \(name) words too: \(list). \
+        Each is also an ordinary \(name) word, so decide from the sentence. Said after a finished thought, where the sentence ends, it is the mark: replace the word with it. \
+        When it belongs to the sentence (a thing described, pointed at or talked about), it is a word: keep it exactly. \
+        The text stays in \(name): never translate any of it.
+        """
+    }
+
     /// Patterns that don't compile, as "<language>: <pattern>". Empty when
     /// every table is sound.
     static var compileFailures: [String] {
         var failures: [String] = []
         for language in localisedCueLanguages {
             guard let table = table(for: language) else { continue }
-            for cue in table.cues where (try? Regex(source(for: cue))) == nil {
+            for cue in table.cues where (try? Regex(source(for: cue))) == nil
+                || (!cue.ambiguous.isEmpty && detachedCue(for: cue) == nil) {
                 failures.append("\(language.rawValue): \(cue.pattern)")
             }
             for pattern in table.protected where (try? Regex(pattern)) == nil {
@@ -380,9 +434,39 @@ extension SpokenCues {
         }
     }
 
+    private static func detachedCue(for cue: LocalisedCue) -> DetachedCue? {
+        let word = "\\b(?:\(cue.pattern))\\b"
+        guard let own = try? Regex("([.?!])[ \\t]*\(word)[.]?(?=[ \\t]*$|[ \\t]*\\n|[ \\t]+(?-i:\\p{Lu}))").ignoresCase(),
+              let comma = try? Regex("[ \\t]*,[ \\t]*\(word)[.]?[ \\t]*$").ignoresCase()
+        else { return nil }
+        return DetachedCue(ownSentence: own, commaAtEnd: comma)
+    }
+
+    /// The deferring pass's conversions. A noun doesn't stand apart like
+    /// these, with two exceptions they guard: a one-word sentence after a
+    /// question keeps the question's own mark ("Kursor? Kropka." keeps its
+    /// "?"), and a list that ends in the noun ("kwadrat, koło, kropka.") isn't
+    /// a cue after a comma, so the comma shape only fires when nothing before
+    /// it in its sentence is another comma, colon or semicolon.
+    private static func applyDetached(_ cue: DetachedCue, output: String, to text: String) -> String {
+        var s = text.replacing(cue.ownSentence) { match in
+            let before = match.output[1].substring.map(String.init) ?? "."
+            return before == "." ? output : before
+        }
+        if let match = s.firstMatch(of: cue.commaAtEnd) {
+            let head = s[..<match.range.lowerBound]
+            let sentence = head[(head.lastIndex(where: { ".?!\n".contains($0) }).map { head.index(after: $0) } ?? head.startIndex)...]
+            if !sentence.contains(where: { ",:;".contains($0) }) {
+                s = String(head) + output
+            }
+        }
+        return s
+    }
+
     /// Lift the language's protected phrases out (into the same placeholders
     /// the English named-cue guard uses), then substitute its cues in order.
-    static func applyLocalisedCues(to text: String, language: DictationLanguage, lifted: inout [String]) -> String {
+    static func applyLocalisedCues(to text: String, language: DictationLanguage, deferAmbiguous: Bool = false,
+                                   lifted: inout [String]) -> String {
         guard let table = compiled[language] else { return text }
         var s = text
         for regex in table.protected {
@@ -395,7 +479,11 @@ extension SpokenCues {
         // already exactly what should sit there.
         for cue in table.cues {
             let output = cue.output == "\u{2013}" || cue.output == "\u{2014}" ? " \(cue.output) " : cue.output
-            s = s.replacing(cue.regex) { _ in output }
+            if deferAmbiguous, let detached = cue.detached {
+                s = applyDetached(detached, output: output, to: s)
+            } else {
+                s = s.replacing(cue.regex) { _ in output }
+            }
         }
         return s
     }

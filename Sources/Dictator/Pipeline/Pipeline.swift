@@ -244,6 +244,19 @@ final class Pipeline {
         settings.activeLLMEngine()
     }
 
+    /// Whether the configured engine is trusted to decide cue words that are
+    /// also everyday words (see the cue pass in `processCapture`). Apple's model
+    /// qualifies only because `LanguageCheck` throws out the dictations it
+    /// translates: with that, it lost 2–3 of 13 nouns where the patterns lose 8
+    /// (`scratch/ambiguous-cue-check`, `check apple <style>`).
+    private var engineJudgesAmbiguousCues: Bool {
+        switch settings.llmEngine {
+        case .mlx: ModelCatalog.llm(id: settings.llmModelID)?.judgesAmbiguousCues == true
+        case .apple: true
+        case .none: false
+        }
+    }
+
     private var doneFader: Task<Void, Never>?
 
     /// The post-capture or assistant pipeline currently running. Stored so
@@ -385,6 +398,13 @@ final class Pipeline {
         /// auf"), resolved once from the raw transcript so the post-LLM re-apply
         /// in `finish` uses the same one. Nil means English cues only.
         var cueLanguage: DictationLanguage?
+        /// The first LLM pass is asked to decide the cue words that are also
+        /// everyday words ("punt", "kropka"), so the cue pass left them alone.
+        var defersAmbiguousCues = false
+        /// …and it did, with no part of its output rejected, so the re-apply
+        /// in `finish` must leave them alone too: what's still a word is a
+        /// word the model chose to keep.
+        var ambiguousCuesJudged = false
         /// A spelled-out word this dictation delivers instead of the passes
         /// ("K-E-R-R-I-G-A-N" over a selected word). Its casing is final: the
         /// joiner may space it but not re-case it.
@@ -929,10 +949,25 @@ final class Pipeline {
         // anything the curated map misses. Per-mode gates pick which cue
         // families run — a mode can keep punctuation on while disabling
         // emojis, or only run currency substitution, etc.
-        let cueOptions = spokenCuesOptions(for: currentMode)
+        //
+        // The exception is a cue word that is also an everyday word — "punt"
+        // in Dutch is a full stop and a point, and "een goed punt." looks
+        // exactly like "bedankt punt." No pattern can tell those apart, and
+        // eating the noun is the worse mistake, so when the first pass is a
+        // formatter that will see them, they're left for it to judge from the
+        // sentence — on the models measured to do it well
+        // (`LLMModel.judgesAmbiguousCues`, `scratch/ambiguous-cue-check`).
+        var cueOptions = spokenCuesOptions(for: currentMode)
         if cueOptions.anyEnabled {
             inFlight.cueLanguage = SpokenCues.cueLanguage(for: trimmed, spoken: currentMode.spokenLanguage,
                                                           among: cueOptions.languages)
+            if cueOptions.punctuation, engineJudgesAmbiguousCues,
+               currentLLM() != nil, let first = currentMode.passes.first,
+               [.format, .polish, .messages].contains(first.kind), let language = inFlight.cueLanguage,
+               !SpokenCues.ambiguousCueWords(for: language, among: cueOptions.languages).isEmpty {
+                inFlight.defersAmbiguousCues = true
+                cueOptions.deferAmbiguous = true
+            }
             trimmed = SpokenCues.apply(to: trimmed, options: cueOptions, language: inFlight.cueLanguage)
         }
 
@@ -1017,8 +1052,17 @@ final class Pipeline {
             // the user's global instructions layer on under their own headers.
             // Nothing here is stored on disk — a prompt improvement in code
             // reaches every existing mode on the next launch.
+            // The ambiguous cue words the cue pass left for this pass to judge
+            // (see `defersAmbiguousCues`), named for the dictation's language.
+            let cueRule: String? = isFirst && inFlight.defersAmbiguousCues
+                ? inFlight.cueLanguage.flatMap {
+                    SpokenCues.ambiguousCuePromptRule(for: $0, among: settings.dictationLanguages)
+                } : nil
+            func withCueRule(_ base: String) -> String {
+                cueRule.map { base + "\n\n" + $0 } ?? base
+            }
             let prompt = DictatorSettings.assemblePrompt(
-                base: pass.prompt,
+                base: withCueRule(pass.prompt),
                 extraInstructions: currentMode.extraInstructions,
                 global: settings.globalPromptAddendum
             )
@@ -1045,7 +1089,7 @@ final class Pipeline {
                     pass: DictationPass(kind: .format, name: pass.name,
                                         prompt: DictatorSettings.builtinFormattingPrompt),
                     prompt: DictatorSettings.assemblePrompt(
-                        base: DictatorSettings.builtinFormattingPrompt,
+                        base: withCueRule(DictatorSettings.builtinFormattingPrompt),
                         extraInstructions: currentMode.extraInstructions,
                         global: settings.globalPromptAddendum))
                 : nil
@@ -1087,6 +1131,9 @@ final class Pipeline {
                 pass: pass.name, changed: changed,
                 rejections: inFlight.passRejections, retried: inFlight.passRetried,
                 wholeTextRejection: inFlight.passWholeTextRejection))
+            if isFirst, cueRule != nil, inFlight.passRejections.isEmpty {
+                inFlight.ambiguousCuesJudged = true
+            }
 
             if isFirst { applyDeterministicMidPasses() }
         }
@@ -1319,6 +1366,14 @@ final class Pipeline {
         guard Self.stillAsksQuestion(pass, input: text, output: candidate) else {
             NSLog("[Dictator] Pass '%@' lost the question in its input (answered it?) — reverted.", pass.name)
             inFlight.passRejections.append("it didn't keep your question — it may have answered it")
+            return nil
+        }
+        if pass.kind != .translate, pass.kind != .custom,
+           LanguageCheck.changedLanguage(input: text, output: candidate),
+           !LanguageCheck.instructionsMayChangeLanguage(
+               currentMode.extraInstructions + "\n" + settings.globalPromptAddendum) {
+            NSLog("[Dictator] Pass '%@' answered in a different language (translated?) — reverted.", pass.name)
+            inFlight.passRejections.append("it changed the language of what you said")
             return nil
         }
         if audit {
@@ -2025,7 +2080,11 @@ final class Pipeline {
         // chunk. Particularly important when piping dictation straight into chat apps
         // (Claude, Slack, …) where back-to-back dictations would otherwise mash.
         var text = text
-        let cueOptions = spokenCuesOptions(for: currentMode)
+        var cueOptions = spokenCuesOptions(for: currentMode)
+        // A model that judged the ambiguous cue words kept the ones still
+        // there on purpose; if it never ran, or part of its output was
+        // rejected, the patterns decide them after all.
+        cueOptions.deferAmbiguous = inFlight.ambiguousCuesJudged
         if cueOptions.anyEnabled, inFlight.spelledWord == nil {
             // Re-apply SpokenCues after the LLM pass. The formatter
             // prompt forbids it, but small local models still sometimes

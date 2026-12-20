@@ -31,9 +31,11 @@ import Foundation
 /// NaturalLanguage can't identify Slovenian, so it's only chosen when it's the
 /// user's one language or the mode's spoken language.
 extension SpokenCues {
-    /// A full-stop word that fires only when no lowercase word follows.
+    /// A full-stop word that fires only when no lowercase word follows, with
+    /// or without the recogniser's comma between ("važna točka, sutra
+    /// nastavljamo" is a sentence that carries on, so "točka" is a word).
     private static func stop(_ word: String) -> String {
-        "(?:\(word))(?![ \\t]+(?-i:\\p{Ll}))"
+        "(?:\(word))(?![,;:]?[ \\t]+(?-i:\\p{Ll}))"
     }
 
     /// Lift `word` when one of `determiners` sits right before it ("het punt",
@@ -58,7 +60,7 @@ extension SpokenCues {
             .init(pattern: "komma|comma", output: ",", role: .mark),   // Parakeet often writes the Dutch word the English way
             .init(pattern: "en-streepje", output: "\u{2013}", role: .spaced),
             .init(pattern: "afbreekstreepje", output: "-", role: .joiner),
-            .init(pattern: stop("punt"), output: ".", role: .terminal),
+            .init(pattern: stop("punt"), output: ".", role: .terminal, ambiguous: ["punt"]),
         ],
         protected: [afterDeterminer("het|een|de|dit|dat|elk|ieder|geen", "punt")]
     )
@@ -80,7 +82,7 @@ extension SpokenCues {
             .init(pattern: "(?:kort[ \\t]+)?tankstreck", output: "\u{2013}", role: .spaced),
             .init(pattern: "bindestreck", output: "-", role: .joiner),
             .init(pattern: "snedstreck", output: "/", role: .joiner),
-            .init(pattern: stop("punkt"), output: ".", role: .terminal),
+            .init(pattern: stop("punkt"), output: ".", role: .terminal, ambiguous: ["punkt"]),
         ],
         protected: [
             // "komma" is also the verb "come": after a modal or "att", and
@@ -108,7 +110,7 @@ extension SpokenCues {
             .init(pattern: "komma", output: ",", role: .mark),
             .init(pattern: "bindestreg", output: "-", role: .joiner),
             .init(pattern: "skråstreg", output: "/", role: .joiner),
-            .init(pattern: stop("punktum"), output: ".", role: .terminal),
+            .init(pattern: stop("punktum"), output: ".", role: .terminal, ambiguous: ["punktum"]),
         ],
         protected: []
     )
@@ -130,7 +132,7 @@ extension SpokenCues {
             .init(pattern: "(?:kort[ \\t]+)?tankestrek", output: "\u{2013}", role: .spaced),
             .init(pattern: "bindestrek", output: "-", role: .joiner),
             .init(pattern: "skråstrek", output: "/", role: .joiner),
-            .init(pattern: stop("punktum"), output: ".", role: .terminal),
+            .init(pattern: stop("punktum"), output: ".", role: .terminal, ambiguous: ["punktum"]),
         ],
         protected: []
     )
@@ -151,7 +153,7 @@ extension SpokenCues {
             .init(pattern: "pilkku", output: ",", role: .mark),
             .init(pattern: "yhdysmerkki", output: "-", role: .joiner),
             .init(pattern: "kauttaviiva|vinoviiva", output: "/", role: .joiner),
-            .init(pattern: stop("piste"), output: ".", role: .terminal),
+            .init(pattern: stop("piste"), output: ".", role: .terminal, ambiguous: ["piste"]),
         ],
         protected: []
     )
@@ -172,7 +174,7 @@ extension SpokenCues {
             .init(pattern: "przecinek", output: ",", role: .mark),
             .init(pattern: "myślnik", output: "\u{2013}", role: .spaced),
             .init(pattern: "ukośnik", output: "/", role: .joiner),
-            .init(pattern: stop("kropka"), output: ".", role: .terminal),
+            .init(pattern: stop("kropka"), output: ".", role: .terminal, ambiguous: ["kropka"]),
         ],
         protected: []
     )
@@ -194,7 +196,7 @@ extension SpokenCues {
             .init(pattern: "pomlčka[ \\t]+ve[ \\t]+slově|spojovník", output: "-", role: .joiner),
             .init(pattern: "pomlčka", output: "\u{2013}", role: .spaced),
             .init(pattern: "lomítko", output: "/", role: .joiner),
-            .init(pattern: stop("tečka"), output: ".", role: .terminal),
+            .init(pattern: stop("tečka"), output: ".", role: .terminal, ambiguous: ["tečka"]),
         ],
         protected: []
     )
@@ -216,7 +218,7 @@ extension SpokenCues {
             .init(pattern: "pomlčka", output: "\u{2013}", role: .spaced),
             .init(pattern: "spojovník", output: "-", role: .joiner),
             .init(pattern: "lomka", output: "/", role: .joiner),
-            .init(pattern: stop("bodka"), output: ".", role: .terminal),
+            .init(pattern: stop("bodka"), output: ".", role: .terminal, ambiguous: ["bodka"]),
         ],
         protected: []
     )
@@ -230,7 +232,7 @@ extension SpokenCues {
             .init(pattern: "končni[ \\t]+narekovaj", output: "\u{00AB}", role: .closer),
             .init(pattern: "narekovaj", output: "\u{00BB}", role: .opener),
             .init(pattern: "tri[ \\t]+pike", output: "\u{2026}", role: .mark),
-            .init(pattern: stop("vprašaj"), output: "?", role: .terminal),   // also "ask!"
+            .init(pattern: stop("vprašaj"), output: "?", role: .terminal, ambiguous: ["vprašaj"]),   // also "ask!"
             .init(pattern: "klicaj", output: "!", role: .terminal),
             .init(pattern: "dvopičje", output: ":", role: .mark),
             .init(pattern: "podpičje", output: ";", role: .mark),
@@ -238,7 +240,7 @@ extension SpokenCues {
             .init(pattern: "pomišljaj", output: "\u{2013}", role: .spaced),
             .init(pattern: "vezaj", output: "-", role: .joiner),
             .init(pattern: "poševnica(?:[ \\t]+naprej)?", output: "/", role: .joiner),
-            .init(pattern: stop("pika"), output: ".", role: .terminal),
+            .init(pattern: stop("pika"), output: ".", role: .terminal, ambiguous: ["pika"]),
         ],
         protected: []
     )
@@ -250,7 +252,7 @@ extension SpokenCues {
             .init(pattern: "otvorena[ \\t]+zagrada", output: "(", role: .opener),
             .init(pattern: "zatvorena[ \\t]+zagrada", output: ")", role: .closer),
             .init(pattern: "trotočje", output: "\u{2026}", role: .mark),
-            .init(pattern: stop("upitnik"), output: "?", role: .terminal),   // also "questionnaire"
+            .init(pattern: stop("upitnik"), output: "?", role: .terminal, ambiguous: ["upitnik"]),   // also "questionnaire"
             .init(pattern: "uskličnik", output: "!", role: .terminal),
             .init(pattern: "dvotočka", output: ":", role: .mark),
             .init(pattern: "točka[ \\t]?-?[ \\t]?zarez", output: ";", role: .mark),
@@ -258,7 +260,7 @@ extension SpokenCues {
             .init(pattern: "crtica", output: "\u{2013}", role: .spaced),
             .init(pattern: "spojnica", output: "-", role: .joiner),
             .init(pattern: "kosa[ \\t]+crta", output: "/", role: .joiner),
-            .init(pattern: stop("točka"), output: ".", role: .terminal),
+            .init(pattern: stop("točka"), output: ".", role: .terminal, ambiguous: ["točka"]),
         ],
         protected: []
     )
@@ -279,7 +281,7 @@ extension SpokenCues {
             .init(pattern: "virgulă", output: ",", role: .mark),
             .init(pattern: "cratimă", output: "-", role: .joiner),
             .init(pattern: "bară[ \\t]+oblică", output: "/", role: .joiner),
-            .init(pattern: stop("punct"), output: ".", role: .terminal),
+            .init(pattern: stop("punct"), output: ".", role: .terminal, ambiguous: ["punct"]),
         ],
         protected: [afterDeterminer("un|acest|acel|fiecare|niciun|alt", "punct")]
     )
@@ -301,7 +303,7 @@ extension SpokenCues {
             .init(pattern: "gondolatjel|nagykötőjel", output: "\u{2013}", role: .spaced),
             .init(pattern: "kötőjel", output: "-", role: .joiner),
             // "pont" is also "exactly" ("pont most"), hence `stop`.
-            .init(pattern: stop("pont"), output: ".", role: .terminal),
+            .init(pattern: stop("pont"), output: ".", role: .terminal, ambiguous: ["pont"]),
         ],
         protected: [afterDeterminer("a|az|egy|ez|minden|melyik", "pont")]
     )
@@ -313,7 +315,7 @@ extension SpokenCues {
             .init(pattern: "въпросителен[ \\t]+знак|въпросителна", output: "?", role: .terminal),
             .init(pattern: "удивителен[ \\t]+знак|удивителна|възклицателен[ \\t]+знак|възклицателна", output: "!", role: .terminal),
             .init(pattern: "за[ \\t]?петая|запетайка", output: ",", role: .mark),
-            .init(pattern: stop("точка"), output: ".", role: .terminal),
+            .init(pattern: stop("точка"), output: ".", role: .terminal, ambiguous: ["точка"]),
         ],
         protected: []
     )
@@ -330,13 +332,14 @@ extension SpokenCues {
             // Greek's question mark is the semicolon glyph; the Latin one has
             // to be asked for by name.
             .init(pattern: "λατινικό[ \\t]+ερωτηματικό", output: "?", role: .terminal),
-            .init(pattern: "ελληνικό[ \\t]+ερωτηματικό|" + stop("ερωτηματικό"), output: ";", role: .terminal),   // also "interrogative"
+            .init(pattern: "ελληνικό[ \\t]+ερωτηματικό", output: ";", role: .terminal),
+            .init(pattern: stop("ερωτηματικό"), output: ";", role: .terminal, ambiguous: ["ερωτηματικό"]),   // also "interrogative"
             .init(pattern: "θαυμαστικό", output: "!", role: .terminal),
             .init(pattern: "άνω[ \\t]+και[ \\t]+κάτω[ \\t]+τελε?ία", output: ":", role: .mark),
             .init(pattern: "κόμμα", output: ",", role: .mark),
             .init(pattern: "παύλα", output: "\u{2013}", role: .spaced),
             .init(pattern: "ενωτικό", output: "-", role: .joiner),
-            .init(pattern: stop("τελε?ία"), output: ".", role: .terminal),
+            .init(pattern: stop("τελε?ία"), output: ".", role: .terminal, ambiguous: ["τελεία"]),
         ],
         // "κόμμα" is also a political party.
         protected: [afterDeterminer("το|ένα|του|στο|κάθε|ποιο", "κόμμα")]
@@ -359,7 +362,8 @@ extension SpokenCues {
             .init(pattern: "тире", output: "\u{2014}", role: .spaced),
             .init(pattern: "дефис", output: "-", role: .joiner),
             .init(pattern: "косая[ \\t]+черта", output: "/", role: .joiner),
-            .init(pattern: "конец[ \\t]+предложения|" + stop("точка"), output: ".", role: .terminal),
+            .init(pattern: "конец[ \\t]+предложения", output: ".", role: .terminal),
+            .init(pattern: stop("точка"), output: ".", role: .terminal, ambiguous: ["точка"]),
         ],
         protected: []
     )
@@ -379,7 +383,7 @@ extension SpokenCues {
             .init(pattern: "тире", output: "\u{2014}", role: .spaced),
             .init(pattern: "дефіс", output: "-", role: .joiner),
             .init(pattern: "скісна[ \\t]+риска", output: "/", role: .joiner),
-            .init(pattern: stop("крапка|точка"), output: ".", role: .terminal),
+            .init(pattern: stop("крапка|точка"), output: ".", role: .terminal, ambiguous: ["крапка", "точка"]),
         ],
         protected: []
     )
@@ -401,7 +405,8 @@ extension SpokenCues {
             .init(pattern: "coma", output: ",", role: .mark),
             .init(pattern: "guionet", output: "-", role: .joiner),
             .init(pattern: "barra[ \\t]+inclinada(?:[ \\t]+cap[ \\t]+endavant)?", output: "/", role: .joiner),
-            .init(pattern: "punt[ \\t]+i[ \\t]+seguit|punt[ \\t]+final|" + stop("punt"), output: ".", role: .terminal),
+            .init(pattern: "punt[ \\t]+i[ \\t]+seguit|punt[ \\t]+final", output: ".", role: .terminal),
+            .init(pattern: stop("punt"), output: ".", role: .terminal, ambiguous: ["punt"]),
         ],
         protected: [
             afterDeterminer("el|un|al|del|aquest|aquell|cada|cap|quin", "punt"),
