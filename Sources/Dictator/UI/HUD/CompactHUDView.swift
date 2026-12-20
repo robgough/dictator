@@ -284,7 +284,7 @@ struct CompactHUDContent: View {
         let isContinuation = kind == .assistant && state.pipeline.nextAssistantIsContinuation
         let tint = kind.tint
         let previewOn = !isMini && state.settings.realtimeInterimEnabled
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: gap) {
                 switch kind {
                 case .assistant:
@@ -334,13 +334,11 @@ struct CompactHUDContent: View {
             // Tab cycling changes the name's width; ease the shape along
             // rather than snapping.
             .animation(.snappy(duration: 0.2), value: state.pipeline.currentMode.id)
-            // Two lines of live preview under the row, reserved for the
-            // whole recording (as in the island) so the pill doesn't grow
-            // mid-sentence. Two rather than one: the flow is pinned to its
-            // newest line, so a one-line well showed a lone word right after
-            // every wrap. The mini badge never shows text while listening.
+            // Live preview under the row: nothing until the first words,
+            // then it grows a line at a time to three (see InterimPreview).
+            // The mini badge never shows text while listening.
             if previewOn {
-                InterimPreview(text: interim, visibleLines: 2, tint: tint)
+                InterimPreview(text: interim, tint: tint)
             }
         }
         .frame(width: previewOn ? Self.previewWidth : nil)

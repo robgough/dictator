@@ -43,6 +43,8 @@ struct IslandView: View {
     /// screen edge — the shape entered view at peak velocity and the
     /// emergence read as a blink rather than a slide.
     @State private var islandHeight: CGFloat = IslandPanel.canvasSize.height
+    /// Lines the live preview is showing (`InterimPreviewLinesKey`).
+    @State private var previewLines = 0
 
     var body: some View {
         let geo = context.geometry
@@ -131,9 +133,10 @@ struct IslandView: View {
         case .hidden:
             EmptyView()
         case .dictation:
-            // Taller while the interim-preview well is reserved (recording
-            // with the setting on); the one height morph happens at
-            // recording start/end, never mid-recording.
+            // Grows with the live preview as words arrive, a line at a time up
+            // to three (see `dictationHeight`). At three lines the full island
+            // plus a notch's inset is ~216 pt, inside IslandPanel's 220 pt
+            // canvas: more lines would need a taller canvas.
             Group {
                 if compact {
                     // No hover-cancel in the glyph slot here: the island's
@@ -147,7 +150,10 @@ struct IslandView: View {
                 }
             }
             .frame(height: dictationHeight)
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: dictationHeight)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: dictationHeight)
+            .onPreferenceChange(InterimPreviewLinesKey.self) { lines in
+                MainActor.assumeIsolated { previewLines = lines }
+            }
         }
     }
 
@@ -184,14 +190,13 @@ struct IslandView: View {
             if case .recording = state.pipeline.state { return state.settings.realtimeInterimEnabled }
             return false
         }()
-        if compact {
-            // One 24 pt row + 10 pt padding; with the two-line preview well
-            // (43 pt) and its 6 pt gap underneath.
-            return previewing ? 93 : 44
-        }
-        // 44 pt meter row + 14 pt padding; with the three-line preview well
-        // (58 pt) and its 6 pt gap underneath.
-        return previewing ? 140 : 90
+        // The live preview grows a line at a time as words arrive (it reports
+        // how many it's showing), and the shape grows with it on the same
+        // spring — so it opens up with the speech, not on an empty well.
+        let preview = previewing ? InterimPreview.height(lines: previewLines) : 0
+        // One 24 pt row + 10 pt padding (compact), or the 44 pt meter row +
+        // 14 pt padding, plus whatever the preview is showing.
+        return (compact ? 44 : 90) + preview
     }
 
     private func width(for mode: Mode, geo _: NotchGeometry) -> CGFloat {
