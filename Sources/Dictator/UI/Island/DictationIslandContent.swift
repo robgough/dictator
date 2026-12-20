@@ -116,6 +116,7 @@ struct DictationIslandContent: View {
                     }
                     Waveform(level: level, tint: kind.tint, height: 44)
                         .frame(maxWidth: .infinity)
+                    DeliveryTargetBadge(size: 22)
                     VStack(alignment: .trailing, spacing: 3) {
                         if kind == .assistant {
                             Text(isContinuation ? "Following up" : "Assistant")
@@ -278,6 +279,7 @@ private struct StatusRow: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer()
+            DeliveryTargetBadge(size: 22)
             WorkingWave(tint: stage.accent, bars: 7, height: 22, paused: paused)
         }
     }

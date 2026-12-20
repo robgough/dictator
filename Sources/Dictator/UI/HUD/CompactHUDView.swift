@@ -308,6 +308,7 @@ struct CompactHUDContent: View {
                     height: isMini ? 14 : 20
                 )
                 .frame(width: previewOn ? nil : (isMini ? 46 : 82))
+                DeliveryTargetBadge(size: isMini ? 13 : 16)
                 if kind == .assistant {
                     if !isMini {
                         Text(isContinuation ? "Following up" : "Speak your instruction")
@@ -373,6 +374,7 @@ struct CompactHUDContent: View {
                         .foregroundStyle(.tertiary)
                 }
             }
+            DeliveryTargetBadge(size: isMini ? 13 : 16)
             WorkingWave(tint: stage.accent, bars: isMini ? 4 : 5, height: isMini ? 11 : 14,
                         barWidth: isMini ? 2.5 : 3, gap: isMini ? 2 : 2.5,
                         paused: state.pipeline.state == .idle)
