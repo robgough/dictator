@@ -277,6 +277,8 @@ struct MenuBarContent: View {
             case .assistant: "Listening for instruction…"
             case .journal:   "Listening for your journal…"
             }
+        case .loadingModel(.speech): "Loading speech model…"
+        case .loadingModel(.language): "Loading AI model…"
         case .transcribing: "Transcribing…"
         case .readingScreen(.spellings): "Checking spellings…"
         case .readingScreen(.content): "Reading screen…"

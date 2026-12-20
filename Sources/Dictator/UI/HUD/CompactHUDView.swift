@@ -219,6 +219,10 @@ struct CompactHUDContent: View {
             }
         case .recording(let level, let kind, let interim):
             recording(level: level, kind: kind, interim: interim)
+        case .loadingModel(.speech):
+            stage(icon: "memorychip", title: isMini ? "Loading model" : "Loading speech model", accent: .brandBlue)
+        case .loadingModel(.language):
+            stage(icon: "memorychip", title: isMini ? "Loading model" : "Loading AI model", accent: .hudPurple)
         case .transcribing:
             stage(icon: "waveform.badge.magnifyingglass", title: "Transcribing", accent: .brandBlue)
         case .readingScreen(.spellings):
@@ -421,6 +425,8 @@ struct CompactHUDContent: View {
         case .capturingSelection: "capturingSelection"
         case .warmingUp: "warmingUp"
         case .recording: "recording"
+        case .loadingModel(.speech): "loadingSpeechModel"
+        case .loadingModel(.language): "loadingLanguageModel"
         case .transcribing: "transcribing"
         case .readingScreen: "readingScreen"  // one identity: the two purposes never follow each other
         case .formatting: "formatting"

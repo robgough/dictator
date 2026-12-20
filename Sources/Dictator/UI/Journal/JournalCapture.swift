@@ -24,6 +24,10 @@ enum JournalCapturePhase: Equatable {
             return .warmingUp
         case .recording(let level, _, _):
             return .recording(level: level)
+        case .loadingModel(.speech):
+            return .working("Loading speech model", symbol: "memorychip")
+        case .loadingModel(.language):
+            return .working("Loading AI model", symbol: "memorychip")
         case .transcribing:
             return .working("Transcribing", symbol: "waveform.badge.magnifyingglass")
         case .readingScreen:

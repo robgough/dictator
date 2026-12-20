@@ -17,6 +17,7 @@ entries as plain bullet lines.
 - Tell Dictator which languages you dictate in, during setup or in Settings → General, so spoken punctuation follows the right one; a mode's own spoken language still wins.
 - Select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; with nothing selected, start with "spell". With Learn from my corrections on, the fix is offered as a dictionary rule.
 - A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them. Apple's model and the smaller Qwen did this to short non-English dictations.
+- When a dictation has to wait for a model to load, such as the first one after launch, the HUD now says "Loading speech model" or "Loading AI model" instead of looking stuck on Transcribing or Formatting.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
 
 ## v2026.10.0 — 2026-10-28

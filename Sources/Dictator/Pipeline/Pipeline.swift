@@ -26,6 +26,14 @@ enum ScreenReadPurpose: Equatable, Sendable {
     case content
 }
 
+/// Which model a `.loadingModel` wait is for.
+enum ModelLoadKind: Equatable, Sendable {
+    /// The transcription engine (Whisper / Parakeet / Cohere).
+    case speech
+    /// The MLX language model behind the formatting / assistant passes.
+    case language
+}
+
 enum PipelineState: Equatable {
     case idle
     case capturingSelection
@@ -36,6 +44,12 @@ enum PipelineState: Equatable {
     /// being recorded.
     case warmingUp(kind: CaptureKind)
     case recording(level: Float, kind: CaptureKind, interim: String)
+    /// A model the next stage needs isn't resident, and the pipeline is
+    /// awaiting its load. Only entered when a load is actually about to run —
+    /// the first dictation after launch (without pre-load) or after a model
+    /// switch. A cold load is seconds to tens of seconds, and spending it in
+    /// `.transcribing` / `.formatting` made those stages look broken.
+    case loadingModel(ModelLoadKind)
     case transcribing
     /// Waiting on the window-vision read that was kicked off at trigger time.
     /// Only entered when there is actually a vision task outstanding — normally
@@ -69,6 +83,7 @@ enum PipelineState: Equatable {
         case .capturingSelection: "selection.pin.in.out"
         case .warmingUp: "antenna.radiowaves.left.and.right"
         case .recording: "waveform.badge.mic"
+        case .loadingModel: "memorychip"
         case .transcribing: "waveform.badge.magnifyingglass"
         case .readingScreen(let purpose):
             switch purpose {
@@ -228,7 +243,13 @@ final class Pipeline {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(budget))
             guard let self, !Task.isCancelled else { return }
-            guard case .transcribing = self.state else { return }
+            // The speech-model load sits inside the same budget it always
+            // did (the engines load lazily inside `transcribe`); it just has
+            // its own label now.
+            switch self.state {
+            case .transcribing, .loadingModel(.speech): break
+            default: return
+            }
             self.inFlightTask?.cancel()
             self.inFlightAssistant = nil
             self.nextAssistantIsContinuation = false
@@ -242,6 +263,36 @@ final class Pipeline {
     /// AppState happens to hold right now.
     private func currentLLM() -> (any LLMEngine)? {
         settings.activeLLMEngine()
+    }
+
+    /// Loads the speech model up front when it isn't resident, under
+    /// `.loadingModel(.speech)`, then hands back to `.transcribing`. The
+    /// engines would load lazily inside `transcribe` anyway; doing it here
+    /// only lets the HUD say which of the two the wait is. Throws the load's
+    /// error so the caller's existing transcribe failure path reports it.
+    private func loadSpeechModelIfNeeded(_ asr: (engine: any ASREngine, modelID: String)) async throws {
+        guard asr.engine.currentModelID != asr.modelID else { return }
+        state = .loadingModel(.speech)
+        try await asr.engine.ensureLoaded(modelID: asr.modelID)
+        if Task.isCancelled { throw CancellationError() }
+        state = .transcribing
+    }
+
+    /// Loads the MLX model up front when it isn't resident, under
+    /// `.loadingModel(.language)`. The caller sets the next stage's state
+    /// straight after. Apple Foundation is system-resident, so there's no load
+    /// to show. A failed load is swallowed: the pass's own `ensureReady()`
+    /// hits the same error and reports it through the usual "LLM failed" path.
+    /// Runs at `.interactive` like the pass it stands in front of, so a chat
+    /// or Meetings generation on the previous model is cancelled before the
+    /// new one loads, exactly as it was when the pass did the load itself.
+    private func loadLanguageModelIfNeeded(_ llm: any LLMEngine) async {
+        guard let mlx = llm as? MLXLLMService, let id = mlx.modelID,
+              !mlx.isLoaded(modelID: id) else { return }
+        state = .loadingModel(.language)
+        try? await LLMScheduler.shared.run(.interactive) {
+            try await mlx.ensureLoaded(modelID: id)
+        }
     }
 
     /// Whether the configured engine is trusted to decide cue words that are
@@ -894,6 +945,7 @@ final class Pipeline {
             )
             defer { watchdog.cancel() }
             let asr = activeASR
+            try await loadSpeechModelIfNeeded(asr)
             raw = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID,
                                                   language: currentMode.spokenLanguage)
         } catch {
@@ -1046,6 +1098,8 @@ final class Pipeline {
             inFlight.passRetried = false
             inFlight.passWholeTextRejection = nil
 
+            await loadLanguageModelIfNeeded(llm!)
+            if Task.isCancelled { return }
             state = Self.hudState(for: pass)
 
             // The built-in prompt is the base; the mode's extra instructions and
@@ -1556,6 +1610,8 @@ final class Pipeline {
         let sentences = DictationText.sentences(text)
         guard sentences.count >= 3 else { return nil }
 
+        await loadLanguageModelIfNeeded(llm)
+        if Task.isCancelled { return nil }
         state = .restructuring
         let numbered = sentences.enumerated()
             .map { "[\($0.offset + 1)] \($0.element)" }
@@ -2538,6 +2594,7 @@ final class Pipeline {
                 budget: Self.transcribeBudgetSeconds(audioSamples: samples.count)
             )
             defer { watchdog.cancel() }
+            try await loadSpeechModelIfNeeded(asr)
             instructionRaw = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID)
         } catch {
             if Task.isCancelled { return }
@@ -2646,6 +2703,8 @@ final class Pipeline {
             }
         }
         let assistantContext = assistantContextMerging(visionReadback)
+        await loadLanguageModelIfNeeded(llm)
+        if Task.isCancelled { return }
         var pendingCompactionIndex: Int? = nil
         let estimate = ConversationContextBudget.estimateInputTokens(
             priorTurns: priorTurns, summary: summary,

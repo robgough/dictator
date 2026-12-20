@@ -160,6 +160,10 @@ struct DictationIslandContent: View {
                     InterimPreview(text: interim, compact: true)
                 }
             }
+        case .loadingModel(.speech):
+            StatusRow(icon: "memorychip", title: "Loading speech model", accent: .brandBlue)
+        case .loadingModel(.language):
+            StatusRow(icon: "memorychip", title: "Loading AI model", accent: .hudPurple)
         case .transcribing:
             StatusRow(icon: "waveform.badge.magnifyingglass", title: "Transcribing", accent: .brandBlue)
         case .readingScreen(.spellings):
@@ -244,6 +248,8 @@ struct DictationIslandContent: View {
         case .capturingSelection: "capturingSelection"
         case .warmingUp: "warmingUp"
         case .recording: "recording"
+        case .loadingModel(.speech): "loadingSpeechModel"
+        case .loadingModel(.language): "loadingLanguageModel"
         case .transcribing: "transcribing"
         case .readingScreen: "readingScreen"  // one identity: the two purposes never follow each other
         case .formatting: "formatting"
