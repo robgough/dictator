@@ -247,6 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LocalLLMServer.shared.stop()
         // Flush any chat still inside its save debounce.
         ChatStore.shared.flush()
+        // …and any performance samples still inside theirs.
+        PerformanceStore.shared.flushNow()
         // Kill every MCP subprocess we spawned. Synchronous on purpose: this
         // method returns straight into exit(), so an async teardown would
         // never run and the user would collect an orphaned `node` per quit.

@@ -91,10 +91,12 @@ final class AppleFoundationLLMService: LLMEngine {
             temperature: max(0, temperature),
             maximumResponseTokens: max(1, maxTokens)
         )
+        let started = ContinuousClock.now
         let response = try await session.respond(to: user, options: options)
         Self.recordTokenUsage(
             promptCharCount: system.count + user.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            started: started, defaultKind: PerformanceLLMKind.complete
         )
         return LLMTextUtilities.clean(response.content)
     }
@@ -122,13 +124,15 @@ final class AppleFoundationLLMService: LLMEngine {
             maximumResponseTokens: maxTokens
         )
         let promptText = LLMTextUtilities.wrapAsData(text)
+        let started = ContinuousClock.now
         let response = try await session.respond(
             to: promptText,
             options: options
         )
         Self.recordTokenUsage(
             promptCharCount: systemPrompt.count + promptText.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            started: started, defaultKind: PerformanceLLMKind.pass
         )
         let cleaned = LLMTextUtilities.clean(response.content)
 
@@ -237,6 +241,7 @@ final class AppleFoundationLLMService: LLMEngine {
             maximumResponseTokens: 4096
         )
         let response: LanguageModelSession.Response<String>
+        let started = ContinuousClock.now
         if let screenImage, Self.canAttachImages {
             response = try await Self.respondWithImage(
                 session: session, prompt: prompt, image: screenImage, options: options)
@@ -248,7 +253,8 @@ final class AppleFoundationLLMService: LLMEngine {
         }
         Self.recordTokenUsage(
             promptCharCount: systemPrompt.count + prompt.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            started: started, defaultKind: PerformanceLLMKind.assistant
         )
         return LLMTextUtilities.parseAssistant(response.content)
     }
@@ -297,13 +303,15 @@ final class AppleFoundationLLMService: LLMEngine {
             temperature: 0.2,
             maximumResponseTokens: 512
         )
+        let started = ContinuousClock.now
         let response = try await session.respond(to: userText, options: options)
         if cancellation() {
             throw CancellationError()
         }
         Self.recordTokenUsage(
             promptCharCount: LLMTextUtilities.summariserSystemPrompt.count + userText.count,
-            responseCharCount: response.content.count
+            responseCharCount: response.content.count,
+            started: started, defaultKind: PerformanceLLMKind.compaction
         )
         let cleaned = LLMTextUtilities.clean(response.content)
         guard !cleaned.isEmpty else {
@@ -358,10 +366,28 @@ final class AppleFoundationLLMService: LLMEngine {
         #endif
     }
 
-    private static func recordTokenUsage(promptCharCount: Int, responseCharCount: Int) {
+    /// Usage counters (estimated tokens, as before) plus a performance sample.
+    ///
+    /// The sample carries wall-clock seconds and *characters*, never tokens:
+    /// the framework doesn't report token counts on the SDK releases build
+    /// with, and a rate made of an estimated count over a real clock is the
+    /// mismatched-population mistake the usage pane has made before. Time to
+    /// first token only where it's real — the streamed chat round.
+    private static func recordTokenUsage(promptCharCount: Int, responseCharCount: Int,
+                                         started: ContinuousClock.Instant,
+                                         timeToFirstToken: Double? = nil,
+                                         defaultKind: String) {
         let approxIn = max(0, promptCharCount) / 4
         let approxOut = max(0, responseCharCount) / 4
         UsageStatsStore.shared.recordLLMTokens(in: approxIn, out: approxOut)
+        guard !Task.isCancelled else { return }
+        var values: [String: Double] = [
+            PerformanceValue.seconds: started.duration(to: .now).inSeconds,
+            PerformanceValue.promptChars: Double(max(0, promptCharCount)),
+            PerformanceValue.outputChars: Double(max(0, responseCharCount)),
+        ]
+        if let timeToFirstToken { values[PerformanceValue.timeToFirstToken] = timeToFirstToken }
+        PerformanceStore.shared.recordLLM(model: PerformanceModel.apple, defaultKind: defaultKind, values)
     }
 
     /// The model for every pass that rewrites text the user gave us —
@@ -527,6 +553,8 @@ extension AppleFoundationLLMService: LLMChatStreaming {
         }
 
         var delivered = ""
+        let started = ContinuousClock.now
+        var firstChunkAfter: Double?
         do {
             for try await snapshot in session.streamResponse(
                 to: Self.prompt(from: segments), options: options
@@ -535,6 +563,7 @@ extension AppleFoundationLLMService: LLMChatStreaming {
                 let full = snapshot.content
                 guard full.hasPrefix(delivered), full.count > delivered.count else { continue }
                 let delta = String(full.dropFirst(delivered.count))
+                if firstChunkAfter == nil { firstChunkAfter = started.duration(to: .now).inSeconds }
                 delivered = full
                 onDelta(.chunk(delta))
             }
@@ -557,7 +586,9 @@ extension AppleFoundationLLMService: LLMChatStreaming {
             return total
         }
         Self.recordTokenUsage(promptCharCount: instructions.count + promptChars,
-                              responseCharCount: delivered.count)
+                              responseCharCount: delivered.count,
+                              started: started, timeToFirstToken: firstChunkAfter,
+                              defaultKind: PerformanceLLMKind.chat)
         return ChatRoundResult(
             text: text,
             toolCalls: [],

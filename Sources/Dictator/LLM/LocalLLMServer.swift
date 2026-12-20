@@ -317,15 +317,20 @@ final class LocalLLMServer {
         }
 
         do {
-            let result = try await LLMScheduler.shared.run(.background) { () -> LLMCompletionResult in
-                if let reporting = engine as? LLMUsageReporting {
-                    return try await reporting.completeReportingUsage(system: system, user: user,
-                                                                      maxTokens: maxTokens,
-                                                                      temperature: temperature)
+            // Filed as Meetings' work in Settings → Usage → Performance: it ran
+            // on this Mac's model, so it's a real figure, but a note-writing
+            // prompt is nothing like a dictation pass.
+            let result = try await PerformanceContext.$llmKind.withValue(PerformanceLLMKind.meetings) {
+                try await LLMScheduler.shared.run(.background) { () -> LLMCompletionResult in
+                    if let reporting = engine as? LLMUsageReporting {
+                        return try await reporting.completeReportingUsage(system: system, user: user,
+                                                                          maxTokens: maxTokens,
+                                                                          temperature: temperature)
+                    }
+                    let text = try await engine.complete(system: system, user: user,
+                                                         maxTokens: maxTokens, temperature: temperature)
+                    return LLMCompletionResult(text: text, promptTokens: nil, completionTokens: nil)
                 }
-                let text = try await engine.complete(system: system, user: user,
-                                                     maxTokens: maxTokens, temperature: temperature)
-                return LLMCompletionResult(text: text, promptTokens: nil, completionTokens: nil)
             }
             log(client: client, op: "complete", promptChars: user.count,
                 outcome: "done(\(result.text.count) chars)", startedAt: startedAt)

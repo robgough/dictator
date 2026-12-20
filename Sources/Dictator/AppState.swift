@@ -70,6 +70,10 @@ final class AppState {
 
     func bootstrap() {
         MicLog.installUncaughtExceptionLogger()
+        // Before anything can load a model or run a pass, so the launch
+        // preload's cold loads are counted. Dictator only: the engines that
+        // record are shared with Dictator Meetings, which never starts it.
+        PerformanceStore.shared.start(directory: SyncedStorage.directory)
         // Bound MLX's GPU buffer cache. The default `cacheLimit` mirrors
         // `memoryLimit`, which on systems with abundant RAM (32+ GB) lets
         // the buffer pool grow to many GB across repeated inferences as
@@ -231,17 +235,20 @@ final class AppState {
         case .whisper:
             let id = settings.whisperModelID
             if manager.whisperStates[id] == .ready {
-                Task { try? await TranscriptionServiceHolder.shared.ensureLoaded(modelID: id) }
+                Task { try? await SpeechModelLoadTiming.ensureLoaded(
+                    (engine: TranscriptionServiceHolder.shared as any ASREngine, modelID: id), engineName: "whisper", downloaded: true) }
             }
         case .parakeet:
             let id = settings.parakeetModelID
             if manager.parakeetStates[id] == .ready {
-                Task { try? await ParakeetServiceHolder.shared.ensureLoaded(modelID: id) }
+                Task { try? await SpeechModelLoadTiming.ensureLoaded(
+                    (engine: ParakeetServiceHolder.shared as any ASREngine, modelID: id), engineName: "parakeet", downloaded: true) }
             }
         case .cohere:
             let id = settings.cohereModelID
             if manager.cohereStates[id] == .ready {
-                Task { try? await CohereServiceHolder.shared.ensureLoaded(modelID: id) }
+                Task { try? await SpeechModelLoadTiming.ensureLoaded(
+                    (engine: CohereServiceHolder.shared as any ASREngine, modelID: id), engineName: "cohere", downloaded: true) }
             }
         }
         if settings.llmEngine == .mlx, manager.llmStates[settings.llmModelID] == .ready {

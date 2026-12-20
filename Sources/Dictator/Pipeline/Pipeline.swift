@@ -273,9 +273,35 @@ final class Pipeline {
     private func loadSpeechModelIfNeeded(_ asr: (engine: any ASREngine, modelID: String)) async throws {
         guard asr.engine.currentModelID != asr.modelID else { return }
         state = .loadingModel(.speech)
-        try await asr.engine.ensureLoaded(modelID: asr.modelID)
+        inFlight.coldLoad = true
+        try await SpeechModelLoadTiming.ensureLoaded(
+            asr, engineName: settings.transcriptionEngine.rawValue,
+            downloaded: ModelManager.shared.activeASRState(settings) == .ready)
         if Task.isCancelled { throw CancellationError() }
         state = .transcribing
+    }
+
+    /// `transcribe`, timed for Settings → Usage → Performance. Audio seconds
+    /// are what the engine was handed — after silence trimming — so the
+    /// real-time factor describes the engine, not the pauses.
+    private func transcribeMeasured(_ asr: (engine: any ASREngine, modelID: String),
+                                    samples: [Float], language: DictationLanguage) async throws -> String {
+        let started = ContinuousClock.now
+        let text = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID, language: language)
+        if !Task.isCancelled {
+            PerformanceStore.shared.record(
+                PerformanceSeriesKey(category: PerformanceCategory.speech, model: asr.modelID,
+                                     kind: settings.transcriptionEngine.rawValue),
+                [PerformanceValue.seconds: started.duration(to: .now).inSeconds,
+                 PerformanceValue.audioSeconds: Double(samples.count) / 16_000])
+        }
+        return text
+    }
+
+    /// The id an LLM's samples are filed under: the MLX repo id, or `apple`.
+    private func performanceModelID(for llm: any LLMEngine) -> String {
+        if let mlx = llm as? MLXLLMService { return mlx.modelID ?? mlx.currentModelID ?? "mlx" }
+        return PerformanceModel.apple
     }
 
     /// Loads the MLX model up front when it isn't resident, under
@@ -290,6 +316,7 @@ final class Pipeline {
         guard let mlx = llm as? MLXLLMService, let id = mlx.modelID,
               !mlx.isLoaded(modelID: id) else { return }
         state = .loadingModel(.language)
+        inFlight.coldLoad = true
         try? await LLMScheduler.shared.run(.interactive) {
             try await mlx.ensureLoaded(modelID: id)
         }
@@ -503,6 +530,15 @@ final class Pipeline {
         /// Seconds of audio actually transcribed, after silence trimming.
         /// Feeds the words-per-minute figure on About.
         var spokenSeconds: Double = 0
+        /// When the user let go of the hotkey (or clicked stop): the start of
+        /// the end-to-end figure in Settings → Usage → Performance.
+        var releasedAt: ContinuousClock.Instant?
+        /// A speech or language model had to be loaded during this dictation.
+        /// Kept out of the end-to-end percentiles — it measures the load.
+        var coldLoad = false
+        /// The LLM that actually ran a pass, if any did. A Polished mode whose
+        /// passes were all skipped is, for timing, a dictation with no LLM.
+        var llmModelUsed: String?
     }
     private var inFlight = InFlight()
 
@@ -886,6 +922,7 @@ final class Pipeline {
         // see the release immediately — the mic itself stays open a moment
         // longer to catch the last word (`releaseTailSeconds`).
         state = .transcribing
+        inFlight.releasedAt = .now
         if settings.playSounds { SoundEffects.shared.playStop() }
         tearDownInterim()
         inFlightTask = Task { @MainActor [weak self] in
@@ -946,8 +983,8 @@ final class Pipeline {
             defer { watchdog.cancel() }
             let asr = activeASR
             try await loadSpeechModelIfNeeded(asr)
-            raw = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID,
-                                                  language: currentMode.spokenLanguage)
+            raw = try await transcribeMeasured(asr, samples: samples,
+                                               language: currentMode.spokenLanguage)
         } catch {
             if Task.isCancelled { return }
             fail("Transcribe: \(error.localizedDescription)")
@@ -1391,8 +1428,11 @@ final class Pipeline {
         // socket is cancelled at the next token rather than making the user
         // wait. Runs inline in this task, so the existing `Task.isCancelled`
         // cancellation story is untouched.
-        var candidate = try await LLMScheduler.shared.run(.interactive) {
-            try await llm.runPass(text: text, systemPrompt: prompt)
+        inFlight.llmModelUsed = performanceModelID(for: llm)
+        var candidate = try await PerformanceContext.$llmKind.withValue(pass.kind.rawValue) {
+            try await LLMScheduler.shared.run(.interactive) {
+                try await llm.runPass(text: text, systemPrompt: prompt)
+            }
         }
 
         // Seam-echo guard on the context-bearing chunk: the model sometimes
@@ -1623,12 +1663,15 @@ final class Pipeline {
             // spends a token per digit), and is still tight enough that a
             // model that starts writing prose instead gets cut off long before
             // it costs anything.
-            reply = try await LLMScheduler.shared.run(.interactive) {
-                try await llm.complete(
-                    system: DictatorSettings.builtinParagraphsPrompt,
-                    user: numbered,
-                    maxTokens: 96
-                )
+            inFlight.llmModelUsed = performanceModelID(for: llm)
+            reply = try await PerformanceContext.$llmKind.withValue(PerformanceLLMKind.paragraphs) {
+                try await LLMScheduler.shared.run(.interactive) {
+                    try await llm.complete(
+                        system: DictatorSettings.builtinParagraphsPrompt,
+                        user: numbered,
+                        maxTokens: 96
+                    )
+                }
             }
         } catch {
             NSLog("[Dictator] Auto-paragraph pass failed (%@) — left as one paragraph.",
@@ -2281,6 +2324,8 @@ final class Pipeline {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
+        // The text has landed: stop the end-to-end clock before the bookkeeping.
+        recordEndToEnd(words: UsageStatsStore.wordCount(text))
         // Snapshot the entire dictation into history before flipping to .done.
         let record = DictationRecord(
             id: UUID(),
@@ -2333,6 +2378,22 @@ final class Pipeline {
             guard !Task.isCancelled else { return }
             self?.state = .idle
         }
+    }
+
+    /// Hotkey release to text delivered, filed under the LLM that ran (or
+    /// `none`), the speech model, and the mode's style. A spelled word is left
+    /// out: it skips every pass, so it would make its style look instant.
+    private func recordEndToEnd(words: Int) {
+        guard let releasedAt = inFlight.releasedAt, inFlight.spelledWord == nil else { return }
+        PerformanceStore.shared.record(
+            PerformanceSeriesKey(category: PerformanceCategory.dictation,
+                                 model: inFlight.llmModelUsed ?? PerformanceModel.none,
+                                 secondary: activeASR.modelID,
+                                 kind: currentMode.style.rawValue),
+            [PerformanceValue.seconds: releasedAt.duration(to: .now).inSeconds,
+             PerformanceValue.audioSeconds: inFlight.spokenSeconds,
+             PerformanceValue.words: Double(words),
+             PerformanceValue.coldLoad: inFlight.coldLoad ? 1 : 0])
     }
 
     private func fail(_ message: String) {
@@ -2595,7 +2656,7 @@ final class Pipeline {
             )
             defer { watchdog.cancel() }
             try await loadSpeechModelIfNeeded(asr)
-            instructionRaw = try await asr.engine.transcribe(samples: samples, modelID: asr.modelID)
+            instructionRaw = try await transcribeMeasured(asr, samples: samples, language: .auto)
         } catch {
             if Task.isCancelled { return }
             inFlightAssistant = nil

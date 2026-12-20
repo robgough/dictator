@@ -191,7 +191,16 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
         let loaded: ModelContainer
         if isDownloaded {
             do {
+                // Timed here, not at the callers: this is the one place every
+                // load passes through (launch preload, the pipeline, Chat), a
+                // caller joining `loadInFlight` would time only part of it, and
+                // only a from-disk load is a load — the Hub path is a download.
+                let started = ContinuousClock.now
                 loaded = try await loadFromDisk()
+                PerformanceStore.shared.record(
+                    PerformanceSeriesKey(category: PerformanceCategory.llmLoad, model: modelID,
+                                         kind: wantsVision ? "vlm" : "llm"),
+                    [PerformanceValue.seconds: started.duration(to: .now).inSeconds])
             } catch {
                 // The on-disk copy is unusable — truncated, or a layout we
                 // didn't anticipate. Repair it through the Hub rather than
@@ -336,6 +345,15 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
                     didGenerate: { (_: [Int]) in Task.isCancelled ? .stop : .more }
                 )
                 let tGenerated = CFAbsoluteTimeGetCurrent()
+                if !Task.isCancelled {
+                    PerformanceStore.shared.recordLLM(model: resident, defaultKind: PerformanceLLMKind.vision, [
+                        PerformanceValue.seconds: tGenerated - tContainer,
+                        PerformanceValue.timeToFirstToken: (tPrepared - tContainer) + result.promptTime,
+                        PerformanceValue.decodeSeconds: result.generateTime,
+                        PerformanceValue.promptTokens: Double(result.promptTokenCount),
+                        PerformanceValue.outputTokens: Double(result.generationTokenCount),
+                    ])
+                }
                 VisionLog.log(String(format: "readImage: scheduler=%.2fs container=%.2fs prepare=%.2fs generate=%.2fs total=%.2fs — prompt %d tok (the image), generated %d tok in %.2fs",
                                      tRunning - tQueued, tContainer - tRunning,
                                      tPrepared - tContainer, tGenerated - tPrepared,
@@ -374,32 +392,21 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
         // defensively.
         let userText = LLMTextUtilities.wrapAsData(text)
 
-        let generated = try await container.perform {
-            (ctx: ModelContext) -> (output: String, inTokens: Int, outTokens: Int,
-                                    generateSeconds: Double) in
+        let approxInputTokens = max(8, text.count / 4)
+        let maxTokens = min(2048,
+                            max(24,
+                                Int(Double(approxInputTokens) * maxTokenMultiplier) + maxTokenConstant))
+        let generated = try await container.perform { (ctx: ModelContext) -> MLXGeneration in
             let userInput = UserInput(chat: [
                 .system(systemPrompt),
                 .user(userText)
             ], additionalContext: chatTemplateContext)
-            let lmInput = try await ctx.processor.prepare(input: userInput)
-            let approxInputTokens = max(8, text.count / 4)
-            let maxTokens = min(2048,
-                                max(24,
-                                    Int(Double(approxInputTokens) * maxTokenMultiplier) + maxTokenConstant))
             let params = GenerateParameters(maxTokens: maxTokens, temperature: 0.0, topP: 1.0)
-            let result = try MLXLMCommon.generate(
-                input: lmInput,
-                parameters: params,
-                context: ctx,
-                didGenerate: { (_: [Int]) in cancellation() ? .stop : .more }
-            )
-            return (result.output, result.promptTokenCount, result.generationTokenCount,
-                    result.generateTime)
+            return try await Self.generateMeasured(
+                userInput, parameters: params, context: ctx, shouldStop: cancellation)
         }
 
-        UsageStatsStore.shared.recordLLMTokens(
-            in: generated.inTokens, out: generated.outTokens,
-            generatedIn: generated.generateSeconds)
+        recordUsage(generated, defaultKind: PerformanceLLMKind.pass, cancelled: cancellation())
         return LLMTextUtilities.clean(generated.output)
     }
 
@@ -430,31 +437,20 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
         // combination MLX's own examples pair.
         let temp = Float(max(0, temperature))
         let topP: Float = temp > 0 ? 0.95 : 1.0
-        let generated = try await container.perform {
-            (ctx: ModelContext) -> (output: String, inTokens: Int, outTokens: Int,
-                                    generateSeconds: Double) in
+        let generated = try await container.perform { (ctx: ModelContext) -> MLXGeneration in
             let userInput = UserInput(chat: [
                 .system(system),
                 .user(user)
             ], additionalContext: chatTemplateContext)
-            let lmInput = try await ctx.processor.prepare(input: userInput)
             let params = GenerateParameters(maxTokens: cap, temperature: temp, topP: topP)
-            let result = try MLXLMCommon.generate(
-                input: lmInput,
-                parameters: params,
-                context: ctx,
-                didGenerate: { (_: [Int]) in Task.isCancelled ? .stop : .more }
-            )
-            return (result.output, result.promptTokenCount, result.generationTokenCount,
-                    result.generateTime)
+            return try await Self.generateMeasured(
+                userInput, parameters: params, context: ctx, shouldStop: { Task.isCancelled })
         }
-        UsageStatsStore.shared.recordLLMTokens(
-            in: generated.inTokens, out: generated.outTokens,
-            generatedIn: generated.generateSeconds)
+        recordUsage(generated, defaultKind: PerformanceLLMKind.complete, cancelled: Task.isCancelled)
         return LLMCompletionResult(
             text: LLMTextUtilities.clean(generated.output),
-            promptTokens: generated.inTokens,
-            completionTokens: generated.outTokens
+            promptTokens: generated.promptTokens,
+            completionTokens: generated.outputTokens
         )
     }
 
@@ -509,9 +505,7 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
             MicLog.log("Assistant: dropped the screenshot — the loaded model can't read images.")
         }
 
-        let generated = try await container.perform {
-            (ctx: ModelContext) -> (output: String, inTokens: Int, outTokens: Int,
-                                    generateSeconds: Double) in
+        let generated = try await container.perform { (ctx: ModelContext) -> MLXGeneration in
             var messages: [Chat.Message] = [.system(systemPrompt)]
 
             if let summary, !summary.isEmpty {
@@ -548,7 +542,6 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
             messages.append(.user(currentUserText))
 
             let userInput = UserInput(chat: messages, additionalContext: chatTemplateContext)
-            let lmInput = try await ctx.processor.prepare(input: userInput)
             // Assistant Mode is free-form generation — the user's instruction governs
             // length ("give me 100 emojis", "draft a long email"). The cap here is
             // purely a runaway-generation guard, not a length policy, so it's set
@@ -557,19 +550,11 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
             // RAM cost is paid only when generation actually reaches the cap (MLX
             // grows the KV cache on demand); worst case ≈ 1 GB on a typical 3B model.
             let params = GenerateParameters(maxTokens: 8192, temperature: 0.2, topP: 0.95)
-            let result = try MLXLMCommon.generate(
-                input: lmInput,
-                parameters: params,
-                context: ctx,
-                didGenerate: { (_: [Int]) in cancellation() ? .stop : .more }
-            )
-            return (result.output, result.promptTokenCount, result.generationTokenCount,
-                    result.generateTime)
+            return try await Self.generateMeasured(
+                userInput, parameters: params, context: ctx, shouldStop: cancellation)
         }
 
-        UsageStatsStore.shared.recordLLMTokens(
-            in: generated.inTokens, out: generated.outTokens,
-            generatedIn: generated.generateSeconds)
+        recordUsage(generated, defaultKind: PerformanceLLMKind.assistant, cancelled: cancellation())
         return LLMTextUtilities.parseAssistant(generated.output)
     }
 
@@ -620,34 +605,88 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
         >>>
         """
 
-        let generated = try await container.perform {
-            (ctx: ModelContext) -> (output: String, inTokens: Int, outTokens: Int,
-                                    generateSeconds: Double) in
+        let generated = try await container.perform { (ctx: ModelContext) -> MLXGeneration in
             let userInput = UserInput(chat: [
                 .system(LLMTextUtilities.summariserSystemPrompt),
                 .user(userText)
             ], additionalContext: chatTemplateContext)
-            let lmInput = try await ctx.processor.prepare(input: userInput)
             let params = GenerateParameters(maxTokens: 512, temperature: 0.2, topP: 0.95)
-            let result = try MLXLMCommon.generate(
-                input: lmInput,
-                parameters: params,
-                context: ctx,
-                didGenerate: { (_: [Int]) in cancellation() ? .stop : .more }
-            )
-            return (result.output, result.promptTokenCount, result.generationTokenCount,
-                    result.generateTime)
+            return try await Self.generateMeasured(
+                userInput, parameters: params, context: ctx, shouldStop: cancellation)
         }
 
-        UsageStatsStore.shared.recordLLMTokens(
-            in: generated.inTokens, out: generated.outTokens,
-            generatedIn: generated.generateSeconds)
+        recordUsage(generated, defaultKind: PerformanceLLMKind.compaction, cancelled: cancellation())
         let cleaned = LLMTextUtilities.clean(generated.output)
         guard !cleaned.isEmpty else {
             throw NSError(domain: "Dictator", code: 3, userInfo: [NSLocalizedDescriptionKey: "Summariser returned no text"])
         }
         return cleaned
     }
+
+    // MARK: - Measurement
+
+    /// Usage counters plus a performance sample for one finished call.
+    ///
+    /// A cancelled call still feeds the token counters (those tokens were
+    /// generated) but not the performance figures: MLX's cancellation returns
+    /// a truncated result rather than throwing, and a reply cut off at the
+    /// third token would read as a very fast pass.
+    private func recordUsage(_ g: MLXGeneration, defaultKind: String, cancelled: Bool) {
+        UsageStatsStore.shared.recordLLMTokens(
+            in: g.promptTokens, out: g.outputTokens, generatedIn: g.decodeSeconds)
+        guard !cancelled, let model = currentModelID else { return }
+        PerformanceStore.shared.recordLLM(model: model, defaultKind: defaultKind, [
+            PerformanceValue.seconds: g.totalSeconds,
+            PerformanceValue.timeToFirstToken: g.timeToFirstToken,
+            PerformanceValue.decodeSeconds: g.decodeSeconds,
+            PerformanceValue.promptTokens: Double(g.promptTokens),
+            PerformanceValue.outputTokens: Double(g.outputTokens),
+        ])
+    }
+
+    /// Template + tokenise + generate, timed.
+    ///
+    /// Time to first token is our own clock across `prepare` plus MLX's
+    /// `promptTime`, which in this overload is already the iterator's prefill
+    /// plus the wait for the first token (`Evaluate.swift`,
+    /// `promptTime + promptPrefillTime`). `decodeSeconds` is MLX's
+    /// `generateTime`, whose clock starts once the first token is out. The
+    /// total is our own clock around the lot — what the pass actually cost,
+    /// minus any wait for the container.
+    nonisolated static func generateMeasured(
+        _ userInput: UserInput,
+        parameters: GenerateParameters,
+        context ctx: ModelContext,
+        shouldStop: () -> Bool
+    ) async throws -> MLXGeneration {
+        let started = ContinuousClock.now
+        let lmInput = try await ctx.processor.prepare(input: userInput)
+        let preparedIn = started.duration(to: .now).inSeconds
+        let result = try MLXLMCommon.generate(
+            input: lmInput,
+            parameters: parameters,
+            context: ctx,
+            didGenerate: { (_: [Int]) in shouldStop() ? .stop : .more }
+        )
+        return MLXGeneration(
+            output: result.output,
+            promptTokens: result.promptTokenCount,
+            outputTokens: result.generationTokenCount,
+            timeToFirstToken: preparedIn + result.promptTime,
+            decodeSeconds: result.generateTime,
+            totalSeconds: started.duration(to: .now).inSeconds
+        )
+    }
+}
+
+/// One synchronous MLX generation and what it cost.
+struct MLXGeneration: Sendable {
+    let output: String
+    let promptTokens: Int
+    let outputTokens: Int
+    let timeToFirstToken: Double
+    let decodeSeconds: Double
+    let totalSeconds: Double
 }
 
 // MARK: - Chat
@@ -719,6 +758,7 @@ extension MLXLLMService: LLMChatStreaming {
         // Run at .background so a dictation hotkey preempts this at the next
         // token (LLMScheduler cancels, MLX stops, the caller gets .preempted
         // and re-runs the round). Chat must never make someone wait to dictate.
+        let roundStarted = ContinuousClock.now
         let work = Task { @MainActor in
             defer { continuation.finish() }
             return try await LLMScheduler.shared.run(.background) {
@@ -755,6 +795,22 @@ extension MLXLLMService: LLMChatStreaming {
         UsageStatsStore.shared.recordLLMTokens(
             in: result.promptTokens, out: result.completionTokens,
             generatedIn: result.speed?.generationSeconds)
+        // Prefill here is the *uncached* part only — `ChatPromptCache` keeps
+        // the rest between rounds — so `pf` is recorded beside `pt`, and the
+        // time to first token is that prefill, not a whole-prompt figure.
+        if !Task.isCancelled, let model = currentModelID {
+            var values: [String: Double] = [
+                PerformanceValue.seconds: roundStarted.duration(to: .now).inSeconds,
+                PerformanceValue.promptTokens: Double(result.promptTokens),
+                PerformanceValue.outputTokens: Double(result.completionTokens),
+            ]
+            if let speed = result.speed {
+                values[PerformanceValue.prefilledTokens] = Double(speed.prefilledTokens)
+                values[PerformanceValue.timeToFirstToken] = speed.prefillSeconds
+                values[PerformanceValue.decodeSeconds] = speed.generationSeconds
+            }
+            PerformanceStore.shared.recordLLM(model: model, defaultKind: PerformanceLLMKind.chat, values)
+        }
         return result
     }
 
