@@ -52,6 +52,7 @@ enum ScreenshotRunner {
         case "demo-history":    captureDemoHistory()
         case "journal":         captureJournal()
         case "chat":            captureChat()
+        case "hud-film":        filmHUD()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")
             exit(64)
@@ -258,6 +259,68 @@ enum ScreenshotRunner {
         guard let path = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
         let size = ScreenshotWindowCapture.capture(window, to: path)
         ScreenshotWindowCapture.finish(size, path: path)
+    }
+
+    // MARK: - HUD film (developer tool, not a marketing shot)
+
+    /// Keeps the HUD controller alive for the film.
+    private static var filmHUDController: DictationHUDController?
+
+    /// Runs the real HUD through a scripted dictation and writes the panel
+    /// as composited, ~30 frames a second, to `<out dir>/frame-NNNN.png`, so
+    /// layout and animation can be judged frame by frame. Style from
+    /// `DICTATOR_HUD_STYLE` (island, islandSmall, pill, mini). The words are
+    /// invented, never real dictation.
+    private static func filmHUD() {
+        let env = ProcessInfo.processInfo.environment
+        guard let out = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
+        let dir = (out as NSString).deletingLastPathComponent
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let state = AppState.shared
+        if let raw = env["DICTATOR_HUD_STYLE"], let style = HUDStyle(rawValue: raw) {
+            state.settings.hudStyle = style
+        }
+        state.settings.realtimeInterimEnabled = true
+        filmHUDController = DictationHUDController(state: state)
+        let words = ("so I was thinking we could move the planning meeting to Thursday "
+            + "afternoon and then send the notes round to everyone before the weekend "
+            + "so nobody is caught out on Monday morning").split(separator: " ").map(String.init)
+        // (seconds from start, state)
+        var script: [(Double, PipelineState)] = [(0.0, .warmingUp(kind: .dictation)),
+                                                 (0.5, .recording(level: 0.2, kind: .dictation, interim: ""))]
+        var t = 1.2
+        for n in 1...words.count {
+            let level: Float = n % 3 == 0 ? 0.25 : 0.7
+            script.append((t, .recording(level: level, kind: .dictation,
+                                         interim: words[..<n].joined(separator: " "))))
+            t += 0.16
+        }
+        script.append((t + 0.4, .transcribing))
+        script.append((t + 1.4, .formatting))
+        let finalText = words.joined(separator: " ") + "."
+        script.append((t + 2.4, .done(text: finalText, pasted: true, note: nil)))
+        let end = t + 4.0
+        let start = Date()
+        var frame = 0
+        var next = 0
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                let elapsed = Date().timeIntervalSince(start)
+                while next < script.count, script[next].0 <= elapsed {
+                    state.pipeline.screenshotSetState(script[next].1)
+                    next += 1
+                }
+                if let panel = NSApp.windows.first(where: { $0 is IslandPanel }) {
+                    let path = (dir as NSString).appendingPathComponent(String(format: "frame-%04d.png", frame))
+                    if ScreenshotWindowCapture.captureFrame(panel, to: path) { frame += 1 }
+                }
+                if elapsed > end {
+                    NSLog("[Screenshot] Filmed \(frame) frames into \(dir)")
+                    exit(frame > 0 ? 0 : 1)
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     private static func fail(_ reason: String) -> Never {

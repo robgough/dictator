@@ -146,6 +146,20 @@ enum ScreenshotWindowCapture {
         return unsafeBitCast(sym, to: WindowListCreateImage.self)
     }()
 
+    /// One frame of a window as composited on screen, for filming an
+    /// animation: no settling, no blank-image check and no fallback, so it
+    /// can run on a timer. Returns false if nothing was written.
+    @discardableResult
+    static func captureFrame(_ window: NSWindow, to path: String) -> Bool {
+        let id = CGWindowID(window.windowNumber)
+        guard id != 0, let create = windowListCreateImage else { return false }
+        let nullRect = CGRect(x: CGFloat.infinity, y: CGFloat.infinity, width: 0, height: 0)
+        guard let image = create(nullRect, 1 << 3, id, (1 << 0) | (1 << 3))?.takeRetainedValue(),
+              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        else { return false }
+        return (try? data.write(to: URL(fileURLWithPath: path))) != nil
+    }
+
     private static func cgImageViaWindowList(_ window: NSWindow) -> CGImage? {
         let id = CGWindowID(window.windowNumber)
         guard id != 0, let create = windowListCreateImage else { return nil }

@@ -366,33 +366,63 @@ struct InterimPreview: View {
     }
 
     var body: some View {
-        // A viewport that clips, not a scroll view: the transcript takes its
-        // natural height and is pinned to the viewport's bottom, so the newest
-        // line is always in view and anything older rises out of the top.
-        // A scroll view pinned with scrollTo jumped whenever the viewport
-        // grew, because the scroll offset was clamped a frame after the
-        // resize; a bottom-aligned frame has no offset to clamp.
+        // Sized and placed in ONE layout pass by `PreviewViewport`: the
+        // text's natural height, capped at `visibleLines`, pinned to the
+        // bottom. Two earlier versions jumped at every wrap because they
+        // measured the text and resized a frame later — a scroll view whose
+        // offset was clamped late, then a frame fed a measured line count,
+        // which for one frame squeezed two lines into a one-line viewport.
+        // Here the height comes from the text itself, and the spring on
+        // `text` carries the growth with the words.
         //
         // Word-level animated transcript, tuned for the realtime engine's
         // constant whole-buffer re-decodes: unchanged words slide, replaced
         // words cross-fade, new words rise in — only what changed moves.
-        StreamingTranscript(target: text, caretTint: tint,
-                            fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot)
-            .font(.system(size: 13, weight: .regular, design: .rounded))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: Int.self) { geo in
-                // WordFlow is n lines plus (n − 1) × 2 pt of spacing.
-                max(1, Int(((geo.size.height + 2) / Self.lineSlot).rounded()))
-            } action: { contentLines = $0 }
-            .padding(.bottom, Self.bottomInset)
-            .frame(height: max(0, Self.height(lines: shownLines) - Self.gap), alignment: .bottom)
-            .coordinateSpace(.named(StreamingTranscript.viewportSpace))
-            .clipped()
-            .padding(.top, shownLines == 0 ? 0 : Self.gap)
-            .opacity(shownLines == 0 ? 0 : 1)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: shownLines)
-            .padding(.horizontal, 2)
+        PreviewViewport(maxHeight: text.isEmpty ? 0 : CGFloat(visibleLines) * Self.lineSlot + Self.bottomInset) {
+            StreamingTranscript(target: text, caretTint: tint,
+                                fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot)
+                .font(.system(size: 13, weight: .regular, design: .rounded))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Only for the top fade, which may lag a frame harmlessly.
+                .onGeometryChange(for: Int.self) { geo in
+                    // WordFlow is n lines plus (n − 1) × 2 pt of spacing.
+                    max(1, Int(((geo.size.height + 2) / Self.lineSlot).rounded()))
+                } action: { contentLines = $0 }
+                .padding(.bottom, Self.bottomInset)
+        }
+        .coordinateSpace(.named(StreamingTranscript.viewportSpace))
+        .clipped()
+        .padding(.top, text.isEmpty ? 0 : Self.gap)
+        .opacity(text.isEmpty ? 0 : 1)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: text.isEmpty)
+        .padding(.horizontal, 2)
+    }
+}
+
+/// The live preview's viewport: as tall as its content up to `maxHeight`.
+/// Past that the content is pinned to the bottom, so an overflowing
+/// transcript shows its newest lines and the oldest rise out of the top. Width comes from the
+/// proposal; height from the content's ideal height at that width.
+private struct PreviewViewport: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 300
+        let content = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0
+        return CGSize(width: width, height: min(content, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let content = subviews.first else { return }
+        let height = content.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        // Top-aligned while it fits, bottom-pinned only once it overflows.
+        // Pinning to the bottom while the viewport was still springing open
+        // pushed the first line up past the top edge until the spring caught
+        // up — words visibly lifting at every wrap.
+        let y = height > maxHeight ? bounds.maxY - height : bounds.minY
+        content.place(at: CGPoint(x: bounds.minX, y: y),
+                      anchor: .topLeading,
+                      proposal: ProposedViewSize(width: bounds.width, height: height))
     }
 }
 

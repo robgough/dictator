@@ -154,6 +154,13 @@ final class Pipeline {
     /// somewhere else, so they know where the words will land. The running
     /// instance rather than a bundle ID, so it's *that* process that gets
     /// focus back — not another copy, and not a relaunch.
+    /// Screenshot mode only (`hud-film`): drive the HUD through scripted
+    /// states without recording anything. A no-op in a normal run.
+    func screenshotSetState(_ new: PipelineState) {
+        guard ScreenshotMode.isActive else { return }
+        state = new
+    }
+
     private(set) var deliveryTarget: NSRunningApplication?
 
     /// The window focused in `deliveryTarget` at recording start,

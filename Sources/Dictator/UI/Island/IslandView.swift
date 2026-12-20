@@ -91,6 +91,10 @@ struct IslandView: View {
         content(for: mode)
             .frame(width: width(for: mode, geo: geo))
             .padding(.top, geo.topInset + Self.topBleed)   // clear notch / menu bar / bleed
+            // Content stays inside the shape while it springs: when recording
+            // ends the preview fades as the island shrinks, and without this
+            // its last lines hung below the shape on the desktop.
+            .clipShape(IslandShape())
             .background(
                 ZStack {
                     HUDGlow(shape: IslandShape(), halo: compact ? 14 : 18)
@@ -164,7 +168,9 @@ struct IslandView: View {
                     InterimPreview(text: preview.text, tint: preview.tint)
                         .padding(.horizontal, compact ? 18 : 22)
                         .padding(.top, -margin)
-                        .padding(.bottom, margin)
+                        // A little more under the text than the row area's
+                        // margin on the small island, which read as cramped.
+                        .padding(.bottom, compact ? 13 : margin)
                         .transition(.opacity)
                 }
             }

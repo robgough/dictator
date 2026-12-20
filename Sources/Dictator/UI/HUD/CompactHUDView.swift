@@ -76,6 +76,9 @@ struct CompactHUDView: View {
                 CompactHUDContent(style: style, hovering: hovering)
                     .padding(.horizontal, isMini ? 11 : 14)
                     .padding(.vertical, isMini ? 6 : 9)
+                    // Keep the content inside the shape while it springs
+                    // (see IslandView: the preview outlived the shrink).
+                    .clipShape(RoundedRectangle(cornerRadius: isMini ? 40 : 20, style: .continuous))
                     .background(chrome)
                     .onHover { hovering = $0 }
                     // Click the pill: stop and transcribe while recording,
@@ -328,6 +331,29 @@ struct CompactHUDContent: View {
                             .lineLimit(1)
                     }
                 } else if isMini {
+                    if state.settings.realtimeInterimEnabled {
+                        // One line, in the row, at a fixed height. The slot
+                        // takes no room until the first words land, then
+                        // opens to its full width in ONE spring and stays
+                        // there — the words fill it, cut at the head so the
+                        // newest stay in view. Growing word by word read as
+                        // the badge twitching.
+                        Text(interim.trimmingCharacters(in: .whitespaces))
+                            .font(.system(size: 11, weight: .regular, design: .rounded))
+                            .foregroundStyle(.primary.opacity(0.88))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            // Swap the words, don't crossfade them: once the
+                            // line is cut at the head every character shifts,
+                            // and a crossfade drew two offset copies.
+                            .contentTransition(.identity)
+                            .frame(width: interim.isEmpty ? 0 : Self.miniPreviewWidth, alignment: .leading)
+                            .clipped()
+                            .opacity(interim.isEmpty ? 0 : 1)
+                            // A closed slot gives back the row's spacing too.
+                            .padding(.trailing, interim.isEmpty ? -gap : 0)
+                            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: interim.isEmpty)
+                    }
                     Text(state.pipeline.currentMode.name)
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(tint)
@@ -350,26 +376,12 @@ struct CompactHUDContent: View {
             // then it grows a line at a time to three (see InterimPreview).
             if previewOn {
                 if showsPreview { InterimPreview(text: interim, tint: tint) }
-            } else if isMini, state.settings.realtimeInterimEnabled, !interim.isEmpty {
-                // The badge gets one line: the newest words, truncated at the
-                // head so the end of what you're saying stays in view. It
-                // opens under the row when the first words land and widens
-                // with them up to a cap.
-                Text(interim.trimmingCharacters(in: .whitespaces))
-                    .font(.system(size: 11, weight: .regular, design: .rounded))
-                    .foregroundStyle(.primary.opacity(0.85))
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .frame(maxWidth: Self.miniPreviewWidth, alignment: .leading)
-                    .padding(.top, 3)
-                    .padding(.horizontal, 2)
-                    .contentTransition(.opacity)
-                    .transition(.opacity.combined(with: .offset(y: -3)))
             }
         }
-        .frame(width: previewOn ? Self.previewWidth : nil)
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: interim.isEmpty)
-        .animation(.easeOut(duration: 0.25), value: isMini ? interim : "")
+        // The pill holds a fixed width for its preview; on the island the
+        // row spans the shape, like the preview the island draws below it.
+        .frame(width: previewOn && showsPreview ? Self.previewWidth : nil)
+        .frame(maxWidth: previewOn && !showsPreview ? .infinity : nil)
     }
 
     /// Widest the mini badge's one line of preview gets before it truncates.

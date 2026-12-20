@@ -13,7 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-- The mini HUD now shows a single line of your latest words while you speak, when live preview is on.
+- The mini HUD now shows your latest words on a single line beside the meter while you speak, when live preview is on; it opens out in one smooth motion and never changes height.
 - The HUD now has a soft coloured glow around it, so it is easy to spot on a dark desktop; it brightens as you speak, its colours drift slowly around it, and it takes on the colour of each step while it works.
 - Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Polish "kropka", are left to the formatting model to judge from the sentence, so "een goed punt" keeps its point.
 - Tell Dictator which languages you dictate in, during setup or in Settings → General, so spoken punctuation follows the right one; a mode's own spoken language still wins.
@@ -22,6 +22,7 @@ entries as plain bullet lines.
 - When a dictation has to wait for a model to load, such as the first one after launch, the HUD now says "Loading speech model" or "Loading AI model" instead of looking stuck on Transcribing or Formatting.
 - Settings → Models marks what each model can do: a globe for the speech models that understand other languages and the AI models that format them without translating, plus reading screenshots, chat and meeting notes. Qwen 3.5 2B and Apple's model are marked as best for English.
 - The HUD has new motion: while it works, a rolling wave in the stage's colour replaces the spinner, and each stage name rolls into the next instead of the whole row being swapped. Your result inks in as it lands, with a little pop on the tick, and live preview words rise into place as you speak.
+- The live preview no longer jumps as the HUD grows: the island and the text grow together, new lines no longer squeeze in before there is room for them, and the text no longer spills outside the HUD as it closes.
 - The live preview is no longer a grey box: your words appear straight on the HUD, and the last few, which may still change, are dimmer and firm up as they settle. Older lines fade out at the top as the text scrolls.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
 - If you switch apps while dictating, your text now goes back to the app and window you started in rather than the one in front when you finish; an assistant replace returns to the app holding the selection too. While you are in another app, the HUD shows the icon of the one your text is going to. Turn it off with Paste into the app you started in, in Settings → General.

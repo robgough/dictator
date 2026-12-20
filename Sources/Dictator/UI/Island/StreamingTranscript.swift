@@ -28,7 +28,7 @@ import SwiftUI
 struct StreamingTranscript: View {
     let target: String
     var caretTint: Color = .secondary
-    /// Whether the enclosing scroll view has overflowed, so the top line is
+    /// Whether the enclosing viewport has overflowed, so the top line is
     /// the one leaving.
     var fadeTop: Bool = false
     /// Height of one line, for the top fade.
@@ -62,8 +62,16 @@ struct StreamingTranscript: View {
             ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
                 let alpha = Self.edgeOpacity(age: count - 1 - index, edge: edge)
                 Text(token.text)
-                    .foregroundStyle(.primary.opacity(alpha))
-                    .animation(.easeOut(duration: 0.35), value: alpha)
+                    // Scoped to the colour. `.animation(_, value: alpha)`
+                    // also captured the word's POSITION whenever alpha changed
+                    // in the same update as a reflow — which is every new
+                    // word, for the three on the live edge — so in the pill,
+                    // which grows upward, those three moved on this curve
+                    // while the rest moved on the reflow spring, and visibly
+                    // lifted off their line at each wrap.
+                    .animation(.easeOut(duration: 0.35)) { word in
+                        word.foregroundStyle(.primary.opacity(alpha))
+                    }
                     // Opacity from the word's place in the scroll viewport:
                     // a layer property, so it costs no offscreen pass (unlike
                     // a gradient mask over the whole view).
@@ -101,13 +109,13 @@ struct StreamingTranscript: View {
         age >= edge ? 0.92 : 0.45 + 0.47 * Double(age) / Double(max(1, edge))
     }
 
-    /// 1 for a word whose bottom is a line and a half or more below the top
-    /// of the viewport, falling to 0.12 as it rises out.
     /// The coordinate space the clipping viewport around the transcript
     /// declares (`InterimPreview`), so each word's fade is measured from the
     /// viewport's top edge.
     nonisolated static let viewportSpace = "interim-preview-viewport"
 
+    /// 1 for a word whose bottom is a line and a half or more below the top
+    /// of the viewport, falling to 0.12 as it rises out.
     nonisolated static func topFade(maxY: CGFloat, slot: CGFloat) -> Double {
         min(1, max(0.12, Double((maxY - 2) / (slot * 1.5))))
     }
