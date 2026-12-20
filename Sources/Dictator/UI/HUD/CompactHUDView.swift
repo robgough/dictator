@@ -340,7 +340,7 @@ struct CompactHUDContent: View {
             // newest line, so a one-line well showed a lone word right after
             // every wrap. The mini badge never shows text while listening.
             if previewOn {
-                InterimPreview(text: interim, visibleLines: 2, compact: true)
+                InterimPreview(text: interim, visibleLines: 2, tint: tint)
             }
         }
         .frame(width: previewOn ? Self.previewWidth : nil)

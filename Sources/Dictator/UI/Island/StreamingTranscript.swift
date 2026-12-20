@@ -18,11 +18,22 @@ import SwiftUI
 ///   • a freshly-spoken word fades in at the end.
 /// Only what actually changed moves, so the bulk of the text sits still.
 ///
+/// The last `liveEdge` words are the ones the next re-decode may still revise,
+/// so they're drawn dimmer and brighten as they settle — the transcript visibly
+/// firming up behind the speaker. With `fadeTop`, words fade as they rise into
+/// the top line of a scrolled view, rather than being cut off at a hard edge.
+///
 /// Owns its text colour; callers style the font (it's read from the
 /// environment by the inner word views).
 struct StreamingTranscript: View {
     let target: String
-    var baseColor: NSColor = .secondaryLabelColor
+    var caretTint: Color = .secondary
+    /// Whether the enclosing scroll view has overflowed, so the top line is
+    /// the one leaving.
+    var fadeTop: Bool = false
+    /// Height of one line, for the top fade.
+    var lineSlot: CGFloat = 17
+    var liveEdge: Int = 3
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tokens: [Token] = []
@@ -45,17 +56,31 @@ struct StreamingTranscript: View {
     private static let reflow = Animation.spring(response: 0.32, dampingFraction: 0.9)
 
     var body: some View {
+        let count = tokens.count, edge = liveEdge
+        let fade = fadeTop, slot = lineSlot
         WordFlow(spacingX: 3.5, lineSpacing: 2) {
-            ForEach(tokens) { token in
+            ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
+                let alpha = Self.edgeOpacity(age: count - 1 - index, edge: edge)
                 Text(token.text)
-                    .foregroundStyle(Color(nsColor: baseColor))
+                    .foregroundStyle(.primary.opacity(alpha))
+                    .animation(.easeOut(duration: 0.35), value: alpha)
+                    // Opacity from the word's place in the scroll viewport:
+                    // a layer property, so it costs no offscreen pass (unlike
+                    // a gradient mask over the whole view).
+                    .visualEffect { content, geometry in
+                        content.opacity(fade ? Self.topFade(maxY: geometry.frame(in: .scrollView).maxY, slot: slot) : 1)
+                    }
                     .transition(.asymmetric(insertion: Self.appear, removal: Self.vanish))
             }
-            // Trailing block cursor doubles as the "listening" placeholder
-            // before any words land. Blinked via alpha so it never changes the
-            // layout. Steady (not blinking) under Reduce Motion.
-            Text("\u{258D}")
-                .foregroundStyle(Color(nsColor: baseColor).opacity(cursorOn ? 0.8 : 0.0))
+            // A thin caret in the capture's colour, which doubles as the
+            // "listening" placeholder before any words land. Blinked via alpha
+            // so it never changes the layout; steady under Reduce Motion.
+            Capsule()
+                .fill(caretTint)
+                .frame(width: 2, height: lineSlot - 4)
+                .opacity(cursorOn ? 0.9 : 0.15)
+                .animation(.easeInOut(duration: 0.25), value: cursorOn)
+                .padding(.top, 2)
         }
         .onAppear {
             tokens = Self.tokenize(target, from: 0)
@@ -69,6 +94,17 @@ struct StreamingTranscript: View {
                 cursorOn.toggle()
             }
         }
+    }
+
+    /// Settled words 0.92; the live edge grades down to 0.45 at the newest.
+    static func edgeOpacity(age: Int, edge: Int) -> Double {
+        age >= edge ? 0.92 : 0.45 + 0.47 * Double(age) / Double(max(1, edge))
+    }
+
+    /// 1 for a word whose bottom is a line and a half or more below the top
+    /// of the viewport, falling to 0.12 as it rises out.
+    nonisolated static func topFade(maxY: CGFloat, slot: CGFloat) -> Double {
+        min(1, max(0.12, Double((maxY - 2) / (slot * 1.5))))
     }
 
     private static func words(_ s: String) -> [String] {

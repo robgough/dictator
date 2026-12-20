@@ -166,7 +166,7 @@ struct DictationIslandContent: View {
                 // reads as a draft) and the viewport sized so the top line
                 // isn't clipped.
                 if state.settings.realtimeInterimEnabled {
-                    InterimPreview(text: interim, compact: true)
+                    InterimPreview(text: interim, tint: kind.tint)
                 }
             }
         case .capturingSelection, .loadingModel, .transcribing, .readingScreen, .formatting,
@@ -320,88 +320,63 @@ struct ModeChip: View {
     }
 }
 
-/// Multi-line preview of the in-flight streaming transcript, shown in a
-/// fixed-height well (~3 lines) reserved for the whole recording so the HUD
-/// doesn't resize as text builds up. The transcript wraps and fills top-down;
-/// once it overflows three lines it scrolls, keeping the newest words pinned to
-/// the bottom while older lines slide up out of view. Filling a few stable
-/// lines reads far calmer than the old single-line view, where every snapshot
-/// re-decode slid the whole line sideways — worse the longer you spoke.
+/// Multi-line preview of the in-flight streaming transcript, in a fixed
+/// height (a few lines) reserved for the whole recording so the HUD doesn't
+/// resize as text builds up. The transcript wraps and fills top-down; once it
+/// overflows it scrolls, the newest words pinned to the bottom and the oldest
+/// line fading as it rises out of view.
 ///
-/// The well is styled as a subtle bordered "draft" zone so it isn't mistaken
-/// for the final transcript that actually gets pasted.
+/// The words sit straight on the HUD rather than in an inset box: the box,
+/// grey italics in a recessed well, read as a disabled field rather than
+/// speech. What marks it as a draft now is the live edge — the last few words,
+/// which the engine may still revise, are dimmer and firm up as they settle
+/// (see `StreamingTranscript`).
 struct InterimPreview: View {
     let text: String
-    /// Lines the well shows before it scrolls. The island reserves three;
-    /// the bottom pill one.
+    /// Lines shown before it scrolls: the island reserves three, the pill two.
     var visibleLines: CGFloat = 3
-    /// Drops the "PREVIEW" caption and tightens the well's padding — for
-    /// the pill, where a single italic line already reads as a draft and
-    /// every point of height shows.
-    var compact: Bool = false
+    /// The capture's colour, for the caret.
+    var tint: Color = .brandBlue
+    /// Kept for callers; the preview has one look now.
+    var compact: Bool = true
 
-    /// Vertical room per line of the preview font (~11 pt SF Rounded).
-    private static let lineSlot: CGFloat = 14.5
-    /// Clear space under the newest line — see the `Color.clear` spacer
-    /// below. The compact well adds this to its viewport height: the scroll
-    /// pins the spacer's bottom edge, so a viewport of exactly N line slots
-    /// shows N − ⅓ lines and clips the ascenders off the top one. With
-    /// three lines that only nicks the oldest visible line; with two it's
-    /// the whole preview reading as "cut off".
-    private static let bottomInset: CGFloat = 5
+    /// Vertical room per line of the preview font (13 pt SF Rounded).
+    private static let lineSlot: CGFloat = 17
+    /// Clear space under the newest line, so descenders aren't clipped at the
+    /// scroll edge (the scroll pins this spacer's bottom).
+    private static let bottomInset: CGFloat = 3
     private static let bottomAnchor = "interim-preview-bottom"
 
+    @State private var overflowing = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !compact {
-                HStack(spacing: 4) {
-                    Image(systemName: "ellipsis.bubble")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                    Text("PREVIEW")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                        .tracking(0.4)
+        let viewport = Self.lineSlot * visibleLines + Self.bottomInset
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Word-level animated transcript, tuned for the realtime
+                    // engine's constant whole-buffer re-decodes: unchanged
+                    // words slide, replaced words cross-fade, new words rise
+                    // in — only what changed moves. The trailing caret doubles
+                    // as the "listening" placeholder before words land.
+                    StreamingTranscript(target: text, caretTint: tint,
+                                        fadeTop: overflowing, lineSlot: Self.lineSlot)
+                        .font(.system(size: 13, weight: .regular, design: .rounded))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Color.clear
+                        .frame(height: Self.bottomInset)
+                        .id(Self.bottomAnchor)
                 }
+                .onGeometryChange(for: Bool.self) { $0.size.height > viewport + 1 } action: { overflowing = $0 }
             }
-            ScrollViewReader { proxy in
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // Word-level animated transcript, tuned for the realtime
-                        // engine's constant whole-buffer re-decodes: unchanged
-                        // words slide, replaced words cross-fade, new words fade
-                        // in — only what changed moves. The trailing cursor
-                        // doubles as the "listening" placeholder before the
-                        // first words land.
-                        StreamingTranscript(target: text)
-                            .font(.system(size: 11, weight: .regular, design: .rounded).italic())
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        // Bottom inset so the newest (bottom-pinned) line clears
-                        // the well's border instead of sitting flush against it,
-                        // and so italic descenders don't clip at the scroll edge.
-                        Color.clear
-                            .frame(height: Self.bottomInset)
-                            .id(Self.bottomAnchor)
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .frame(height: Self.lineSlot * visibleLines + (compact ? Self.bottomInset : 0))
-                .onChange(of: text) { _, _ in
-                    proxy.scrollTo(Self.bottomAnchor, anchor: .bottom)
-                }
+            .scrollIndicators(.hidden)
+            .scrollDisabled(true)
+            .frame(height: viewport)
+            .onChange(of: text) { _, _ in
+                proxy.scrollTo(Self.bottomAnchor, anchor: .bottom)
             }
         }
-        .padding(.horizontal, compact ? 8 : 9)
-        .padding(.top, compact ? 4 : 6)
-        .padding(.bottom, compact ? 5 : 8)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.secondary.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 0.5)
-        )
+        .padding(.horizontal, 2)
     }
 }
 
