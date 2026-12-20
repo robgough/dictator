@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- The bottom-of-screen pill no longer flickers when your words wrap onto a new line: the text slides up together, and new words fade in once it has settled.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".
 - The mini HUD now shows your latest words on a single line beside the meter while you speak, when live preview is on; it opens out in one smooth motion and never changes height.
 - The HUD now has a soft coloured glow around it, so it is easy to spot on a dark desktop; it brightens as you speak, its colours drift slowly around it, and it takes on the colour of each step while it works.

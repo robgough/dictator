@@ -375,7 +375,7 @@ struct CompactHUDContent: View {
             // Live preview under the row: nothing until the first words,
             // then it grows a line at a time to three (see InterimPreview).
             if previewOn {
-                if showsPreview { InterimPreview(text: interim, tint: tint) }
+                if showsPreview { InterimPreview(text: interim, tint: tint, appearDelay: 0.2) }
             }
         }
         // The pill holds a fixed width for its preview; on the island the

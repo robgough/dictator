@@ -344,6 +344,9 @@ struct InterimPreview: View {
     var visibleLines: Int = 3
     /// The capture's colour, for the caret.
     var tint: Color = .brandBlue
+    /// Passed to `StreamingTranscript.appearDelay`: non-zero where the
+    /// container grows upward.
+    var appearDelay: Double = 0
 
     /// Vertical room per line of the preview font (13 pt SF Rounded).
     static let lineSlot: CGFloat = 17
@@ -380,7 +383,8 @@ struct InterimPreview: View {
         // words cross-fade, new words rise in — only what changed moves.
         PreviewViewport(maxHeight: text.isEmpty ? 0 : CGFloat(visibleLines) * Self.lineSlot + Self.bottomInset) {
             StreamingTranscript(target: text, caretTint: tint,
-                                fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot)
+                                fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot,
+                                appearDelay: appearDelay)
                 .font(.system(size: 13, weight: .regular, design: .rounded))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Only for the top fade, which may lag a frame harmlessly.

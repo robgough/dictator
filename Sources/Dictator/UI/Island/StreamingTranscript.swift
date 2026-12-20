@@ -34,11 +34,25 @@ struct StreamingTranscript: View {
     /// Height of one line, for the top fade.
     var lineSlot: CGFloat = 17
     var liveEdge: Int = 3
+    /// Seconds a new word stays hidden before it fades in. In a container
+    /// that grows UPWARD (the pill), a wrap slides every line up by one, and
+    /// a new word is placed at its final spot at once — which, until the
+    /// slide finishes, is where the old line still is, so the two overlapped
+    /// for a moment. The islands grow downward and pass 0.
+    ///
+    /// The word is inserted at once, invisible, and revealed later, rather
+    /// than given a delayed insertion transition: a word still inside its
+    /// transition doesn't take part in the reflow spring — it jumps to each
+    /// new position — so a delayed transition made the newest words leap
+    /// ahead of their line at every wrap.
+    var appearDelay: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tokens: [Token] = []
     @State private var nextID = 0
     @State private var cursorOn = true
+    /// Tokens with an id below this are visible (see `appearDelay`).
+    @State private var revealedBelow = 0
 
     private struct Token: Identifiable, Equatable {
         let id: Int
@@ -58,27 +72,31 @@ struct StreamingTranscript: View {
     var body: some View {
         let count = tokens.count, edge = liveEdge
         let fade = fadeTop, slot = lineSlot
+        let held = appearDelay > 0 && !reduceMotion, revealed = revealedBelow
         WordFlow(spacingX: 3.5, lineSpacing: 2) {
             ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
                 let alpha = Self.edgeOpacity(age: count - 1 - index, edge: edge)
+                let hidden = held && token.id >= revealed
                 Text(token.text)
-                    // Scoped to the colour. `.animation(_, value: alpha)`
-                    // also captured the word's POSITION whenever alpha changed
-                    // in the same update as a reflow — which is every new
-                    // word, for the three on the live edge — so in the pill,
-                    // which grows upward, those three moved on this curve
-                    // while the rest moved on the reflow spring, and visibly
-                    // lifted off their line at each wrap.
-                    .animation(.easeOut(duration: 0.35)) { word in
-                        word.foregroundStyle(.primary.opacity(alpha))
-                    }
+                    // Brightness as layer opacity, carried by whatever
+                    // transaction changed it (the reflow spring, or the
+                    // reveal's). Animating it as the text's colour, under
+                    // any animation of its own, made the live-edge words
+                    // re-render rather than slide: at each wrap in the pill,
+                    // which grows upward, they jumped ahead of their line.
+                    .foregroundStyle(.primary)
+                    // Hidden is 0.001, not 0: a fully transparent word drops
+                    // out of the display list, so a wrap that starts while
+                    // it's held doesn't slide it, and it fades in at its
+                    // final spot ahead of the line still on its way up.
+                    .opacity(hidden ? 0.001 : alpha)
                     // Opacity from the word's place in the scroll viewport:
                     // a layer property, so it costs no offscreen pass (unlike
                     // a gradient mask over the whole view).
                     .visualEffect { content, geometry in
                         content.opacity(fade ? Self.topFade(maxY: geometry.frame(in: .named(Self.viewportSpace)).maxY, slot: slot) : 1)
                     }
-                    .transition(.asymmetric(insertion: Self.appear, removal: Self.vanish))
+                    .transition(.asymmetric(insertion: held ? .identity : Self.appear, removal: Self.vanish))
             }
             // A thin caret in the capture's colour, which doubles as the
             // "listening" placeholder before any words land. Blinked via alpha
@@ -93,6 +111,7 @@ struct StreamingTranscript: View {
         .onAppear {
             tokens = Self.tokenize(target, from: 0)
             nextID = tokens.count
+            revealedBelow = nextID
         }
         .onChange(of: target) { _, new in retarget(to: new) }
         .task(id: reduceMotion) {
@@ -157,6 +176,18 @@ struct StreamingTranscript: View {
 
         withAnimation(Self.reflow) {
             tokens = result
+        }
+        // Not cancelled by the next snapshot: re-decodes can land faster
+        // than the delay, and each reveal only ever moves the line forward.
+        if appearDelay > 0 {
+            let upTo = nextID, delay = appearDelay
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(delay))
+                guard upTo > revealedBelow else { return }
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                    revealedBelow = upTo
+                }
+            }
         }
     }
 }
