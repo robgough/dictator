@@ -106,15 +106,11 @@ final class ChatInsertion {
                 reason: "Accessibility permission needed to paste — copied instead"))
         }
 
-        guard target.activate() else {
-            return finish(.copiedOnly(reason: "Couldn't bring \(name) forward — copied instead"))
-        }
-
         // Activation is a request, not a fact: the paste has to wait for the
         // app to actually own the focus, or ⌘V lands back in the chat window.
-        // Polling beats a fixed sleep — a small app is forward in a frame or
-        // two and shouldn't be made to wait for the slowest case.
-        guard await waitUntilFrontmost(target) else {
+        // `bringForward` polls for it (and is shared with dictation's
+        // paste-into-the-app-you-started-in).
+        guard await TextInjector.bringForward(target) else {
             return finish(.copiedOnly(reason: "\(name) didn't come forward — copied instead"))
         }
 
@@ -131,18 +127,6 @@ final class ChatInsertion {
         case .copiedOnly(let reason):
             finish(.copiedOnly(reason: reason))
         }
-    }
-
-    private static let activationTimeout = Duration.milliseconds(1200)
-
-    private func waitUntilFrontmost(_ app: NSRunningApplication) async -> Bool {
-        let deadline = ContinuousClock.now + Self.activationTimeout
-        while ContinuousClock.now < deadline {
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier
-                == app.processIdentifier { return true }
-            try? await Task.sleep(for: .milliseconds(40))
-        }
-        return false
     }
 
     private func finish(_ outcome: Outcome) {

@@ -78,6 +78,100 @@ final class TextInjector {
         return .pasted
     }
 
+    // MARK: - Handing focus back to an app
+
+    /// The window that had focus in an app, read so a later paste can land
+    /// back in the same window after the user has wandered off.
+    /// `@unchecked Sendable` because AXUIElement is an immutable CF reference
+    /// that's safe to pass between threads but isn't annotated as such.
+    struct FocusSnapshot: @unchecked Sendable {
+        let pid: pid_t
+        let window: AXUIElement
+    }
+
+    /// Reads `pid`'s focused window. Blocking AX messaging with a short
+    /// timeout — call it off the main actor.
+    nonisolated static func captureFocus(pid: pid_t) -> FocusSnapshot? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        var windowRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &windowRef) == .success,
+              let windowRef, CFGetTypeID(windowRef) == AXUIElementGetTypeID()
+        else { return nil }
+        return FocusSnapshot(pid: pid, window: windowRef as! AXUIElement)
+    }
+
+    /// Whether the focused element (system-wide) is a password field.
+    nonisolated static func focusedElementIsSecure() -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 0.25)
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+              let focused = focusedRef else { return false }
+        var subroleRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(focused as! AXUIElement, kAXSubroleAttribute as CFString, &subroleRef)
+        return (subroleRef as? String) == (kAXSecureTextFieldSubrole as String)
+    }
+
+    private static let activationTimeout = Duration.milliseconds(1200)
+
+    /// Brings `app` to the front and waits until it genuinely is, so a ⌘V
+    /// sent next lands there. Returns false if it never came forward.
+    ///
+    /// `activate()` is a request, not a fact — and since macOS 14 activation
+    /// is cooperative, so a request from an app that isn't active itself (a
+    /// dictation finishing while some third app is in front) can be declined.
+    /// Setting the app's `AXFrontmost` is the Accessibility route to the same
+    /// place, which a trusted process may take; both are tried. Polling beats
+    /// a fixed sleep: a small app is forward in a frame or two.
+    ///
+    /// With `focus`, the window that was focused when it was captured is
+    /// raised too, so an app with several windows takes the paste in the one
+    /// the user started in. The *field* is deliberately not re-focused:
+    /// setting `AXFocused` on an NSTextField selects all of its text, and the
+    /// paste would then replace it. A raised window restores its own first
+    /// responder, which is the field in every ordinary case.
+    static func bringForward(_ app: NSRunningApplication, restoring focus: FocusSnapshot? = nil) async -> Bool {
+        guard !app.isTerminated else { return false }
+        let pid = app.processIdentifier
+        let isFront = { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+        if !isFront() {
+            _ = app.activate()
+            // Off-main: AX messaging blocks until the target answers.
+            await Task.detached(priority: .userInitiated) {
+                guard AXIsProcessTrusted() else { return }
+                let axApp = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(axApp, 0.25)
+                AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            }.value
+            let deadline = ContinuousClock.now + activationTimeout
+            while !isFront() {
+                guard ContinuousClock.now < deadline, !app.isTerminated else { return false }
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+        }
+        if let focus, focus.pid == pid {
+            let raised = await Task.detached(priority: .userInitiated) { () -> Bool in
+                let window = focus.window
+                let axApp = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(axApp, 0.25)
+                AXUIElementSetMessagingTimeout(window, 0.25)
+                var currentRef: CFTypeRef?
+                AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &currentRef)
+                if let current = currentRef, CFEqual(current, window) { return false }
+                // A window closed since is just an error here; the app's
+                // current key window takes the paste, as it would have anyway.
+                guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success else { return false }
+                AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+                return true
+            }.value
+            if raised { try? await Task.sleep(for: .milliseconds(80)) }
+        }
+        return true
+    }
+
     static func hasAccessibilityPermission() -> Bool {
         // Screenshot mode renders the granted state rather than asking (and
         // rather than showing a "grant permission" banner in a marketing shot).

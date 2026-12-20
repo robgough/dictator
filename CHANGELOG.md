@@ -23,6 +23,7 @@ entries as plain bullet lines.
 - The HUD has new motion: while it works, a rolling wave in the stage's colour replaces the spinner, and each stage name rolls into the next instead of the whole row being swapped. Your result inks in as it lands, with a little pop on the tick, and live preview words rise into place as you speak.
 - The live preview is no longer a grey box: your words appear straight on the HUD, and the last few, which may still change, are dimmer and firm up as they settle. Older lines fade out at the top as the text scrolls.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
+- If you switch apps while dictating, your text now goes back to the app and window you started in rather than the one in front when you finish; an assistant replace returns to the app holding the selection too. Turn it off with Paste into the app you started in, in Settings → General.
 - Settings → Usage now shows how fast each model really runs on your Mac: tokens a second, time to the first word, seconds per pass and load time for the AI models, transcription time for the speech models, and how long a dictation takes from letting go of the key to the text arriving, as typical and slow-case figures. Each Mac keeps its own figures, and if you sync several you can switch between them.
 
 ## v2026.10.0 — 2026-10-28

@@ -72,6 +72,10 @@ struct GeneralPane: View {
             Section {
                 Toggle("Paste into the focused app", isOn: $s.settings.pasteAutomatically)
                     .onChange(of: s.settings.pasteAutomatically) { _, _ in state.save() }
+                Toggle("Paste into the app you started in", isOn: $s.settings.pasteIntoStartingAppEnabled)
+                    .onChange(of: s.settings.pasteIntoStartingAppEnabled) { _, _ in state.save() }
+                    .disabled(!s.settings.pasteAutomatically)
+                    .help("If you switch apps while dictating, the text still goes where you started.")
                 Toggle("Tap the hotkey to start and stop", isOn: $s.settings.hotkeyTapToToggleEnabled)
                     .onChange(of: s.settings.hotkeyTapToToggleEnabled) { _, _ in state.save() }
                     .help("Applies to both hotkeys. Holding still works as push-to-talk.")

@@ -343,6 +343,15 @@ struct DictatorSettings: Codable, Equatable {
     /// how Dictator should behave, not about this Mac.
     var learnFromCorrectionsEnabled: Bool = false
 
+    /// When a dictation finishes and the user has since moved to another app,
+    /// hand focus back to the app (and window) that was in front when the
+    /// recording started and paste there — more often than not that's where
+    /// the words were meant for. Off means paste into whatever is frontmost
+    /// at delivery, as Dictator always used to. Also sends an Assistant
+    /// Mode replace back to the app holding the selection. Synced: a
+    /// preference about behaviour, not about this Mac.
+    var pasteIntoStartingAppEnabled: Bool = true
+
     // MARK: - Journal
     //
     // Journal dictation is its own capture flow on its own hotkey: it records,
@@ -557,6 +566,7 @@ struct DictatorSettings: Codable, Equatable {
         self.soundTheme = try c.decodeIfPresent(SoundTheme.self, forKey: .soundTheme) ?? d.soundTheme
         self.trimSilenceEnabled = try c.decodeIfPresent(Bool.self, forKey: .trimSilenceEnabled) ?? d.trimSilenceEnabled
         self.learnFromCorrectionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .learnFromCorrectionsEnabled) ?? d.learnFromCorrectionsEnabled
+        self.pasteIntoStartingAppEnabled = try c.decodeIfPresent(Bool.self, forKey: .pasteIntoStartingAppEnabled) ?? d.pasteIntoStartingAppEnabled
         // Unknown codes (a language a newer build added) are dropped rather
         // than failing the whole settings decode.
         self.dictationLanguages = ((try? c.decodeIfPresent([String].self, forKey: .dictationLanguages)) ?? nil)?
@@ -1550,6 +1560,7 @@ struct DictatorSettings: Codable, Equatable {
         case soundTheme
         case trimSilenceEnabled
         case learnFromCorrectionsEnabled
+        case pasteIntoStartingAppEnabled
         case dictationLanguages
         case journalTriggerMode, journalPathTemplate, journalHeaderTemplate
         case journalEntryTemplate, journalModeID
@@ -1622,6 +1633,7 @@ struct DictatorSettings: Codable, Equatable {
         "scratchpadWidth",
         "soundTheme",
         "learnFromCorrectionsEnabled",
+        "pasteIntoStartingAppEnabled",
         "dictationLanguages",
         "journalTriggerMode",
         "journalPathTemplate",

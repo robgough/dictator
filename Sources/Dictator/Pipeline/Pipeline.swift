@@ -134,8 +134,32 @@ enum PipelineState: Equatable {
 @MainActor
 @Observable
 final class Pipeline {
-    private(set) var state: PipelineState = .idle
+    private(set) var state: PipelineState = .idle {
+        // One chokepoint for the end of every run — there are a dozen
+        // `state = .idle` sites (done fader, cancel, short-audio bail, …).
+        didSet {
+            if case .idle = state, deliveryTarget != nil || deliveryFocus != nil {
+                deliveryTarget = nil
+                deliveryFocus = nil
+            }
+        }
+    }
     private(set) var lastResult: String = ""
+
+    /// The app this run's text will be pasted into, when "Paste into the app
+    /// you started in" is on: whatever was frontmost when the hotkey fired.
+    /// Set at recording start (never for a journal entry, never when that
+    /// app is Dictator, never when pasting is off) and cleared when the
+    /// pipeline returns to `.idle`. The HUD shows its icon while the user is
+    /// somewhere else, so they know where the words will land. The running
+    /// instance rather than a bundle ID, so it's *that* process that gets
+    /// focus back — not another copy, and not a relaunch.
+    private(set) var deliveryTarget: NSRunningApplication?
+
+    /// The window focused in `deliveryTarget` at recording start,
+    /// read off-main just after the hotkey. Lets delivery raise the window the
+    /// user started in when the app has several. Nil until that read lands.
+    @ObservationIgnored private var deliveryFocus: TextInjector.FocusSnapshot?
 
     /// Whether the delivery the HUD is currently showing went to the journal
     /// file rather than into an app.
@@ -776,7 +800,8 @@ final class Pipeline {
         //
         // A journal dictation ignores all of that: it isn't going into the app
         // in front, so that app has no business choosing how it's written.
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let frontmostApp = NSWorkspace.shared.frontmostApplication
+        let bundleID = frontmostApp?.bundleIdentifier
         // Reading *ourselves* for context is pure cost. The journal window is
         // the case that made this obvious — with it in front, the AX read
         // turns the entries already on the page into "document context" for
@@ -807,6 +832,7 @@ final class Pipeline {
         // (mode opted out, no Accessibility, focused element doesn't expose
         // ranged text) just means no context this run.
         inFlight.appBundleID = bundleID
+        rememberDeliveryTarget(isJournal || !settings.pasteAutomatically ? nil : frontmostApp)
         if currentMode.contextAwarenessEnabled, !frontmostIsSelf {
             Task.detached(priority: .userInitiated) { [weak self] in
                 let context = AXContextReader.capture(
@@ -864,6 +890,80 @@ final class Pipeline {
         if settings.playSounds { SoundEffects.shared.playArm() }
         recorder.start()
         armWarmupWatchdog()
+    }
+
+    /// Records where this run's text should land, if the setting asks for
+    /// it. Cheap on the hotkey path: the app object is already in hand, and
+    /// the window/field read runs detached (a busy app can stall AX).
+    private func rememberDeliveryTarget(_ app: NSRunningApplication?) {
+        deliveryTarget = nil
+        deliveryFocus = nil
+        guard settings.pasteIntoStartingAppEnabled,
+              let app, !app.isTerminated,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else { return }
+        deliveryTarget = app
+        let pid = app.processIdentifier
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let focus = TextInjector.captureFocus(pid: pid)
+            await MainActor.run {
+                // Only if this is still the same run's target.
+                guard let self, self.deliveryTarget?.processIdentifier == pid else { return }
+                self.deliveryFocus = focus
+            }
+        }
+    }
+
+    /// Outcome of handing focus back before a paste.
+    private enum DeliveryReturn {
+        /// Paste into whatever is frontmost — the target is already there,
+        /// or there is none (the setting is off, or it started in Dictator).
+        case pasteHere
+        /// The target quit mid-run: paste into whatever is frontmost now.
+        case targetGone
+        /// The target was brought back; paste.
+        case returned(NSRunningApplication)
+        /// The target wouldn't come forward, or came forward into a password
+        /// field. Don't paste anywhere — the clipboard is the safe place.
+        case copyOnly(reason: String)
+    }
+
+    /// Brings `deliveryTarget` (and the window the user started in) back to
+    /// the front when the user has moved to another app since the hotkey.
+    private func returnToDeliveryTarget() async -> DeliveryReturn {
+        guard let target = deliveryTarget else { return .pasteHere }
+        if target.isTerminated {
+            // Quit mid-dictation: paste where the user is now, as before.
+            deliveryTarget = nil
+            deliveryFocus = nil
+            return .targetGone
+        }
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        if frontPID == target.processIdentifier {
+            // Same app, but maybe another of its windows now (a second
+            // terminal, another browser window): put the one the user started
+            // in back in front. A no-op when it's still the focused window.
+            if deliveryFocus != nil {
+                _ = await TextInjector.bringForward(target, restoring: deliveryFocus)
+            }
+            return .pasteHere
+        }
+        let name = target.localizedName ?? "the app you started in"
+        guard await TextInjector.bringForward(target, restoring: deliveryFocus) else {
+            NSLog("[Dictator] Delivery: %@ didn't come forward — clipboard only.", name)
+            return .copyOnly(reason: "\(name) didn't come forward. Text is on your clipboard — press ⌘V to paste.")
+        }
+        // Coming back to an app that's sitting in a password field (it moved
+        // there, or the user left it there) is not a place to type dictation
+        // into unannounced.
+        let secure = await Task.detached(priority: .userInitiated) {
+            TextInjector.focusedElementIsSecure()
+        }.value
+        if secure {
+            return .copyOnly(reason: "\(name) has a password field focused. Text is on your clipboard — press ⌘V to paste.")
+        }
+        NSLog("[Dictator] Delivery: returned to %@ (pid %d) to paste.", name, target.processIdentifier)
+        return .returned(target)
     }
 
     /// Commit whatever recording is in flight, whichever hotkey started it.
@@ -2220,12 +2320,35 @@ final class Pipeline {
         // focused element doesn't expose ranged text).
         var joinContext: InsertionContext?
         var joinPlaceholderChars = 0
+        // Hand focus back to the app the dictation started in, if the user
+        // has moved on — before the join snapshot, which reads whatever field
+        // is focused system-wide and must read the one the paste lands in.
+        var copyOnlyReason: String?
+        var returnedTo: NSRunningApplication?
+        if !inFlight.isJournal, settings.pasteAutomatically {
+            switch await returnToDeliveryTarget() {
+            case .pasteHere:
+                break
+            case .targetGone:
+                // The text goes to whoever is in front now, so history and
+                // the correction watcher should name that app.
+                inFlight.appBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            case .returned(let app):
+                inFlight.appBundleID = app.bundleIdentifier
+                returnedTo = app
+            case .copyOnly(let reason):
+                copyOnlyReason = reason
+            }
+            // ✕ during the hand-back: the user doesn't want this delivered.
+            if returnedTo != nil || copyOnlyReason != nil, Task.isCancelled { return }
+        }
         // A spelled word over a selection goes in exactly as it is: no join,
         // no trailing space.
         let pasteExactly = inFlight.spelledReplacesSelection
         if pasteExactly {
             // Nothing to adjust.
-        } else if currentMode.contextAwarenessEnabled && settings.pasteAutomatically && !inFlight.isJournal {
+        } else if currentMode.contextAwarenessEnabled && settings.pasteAutomatically && !inFlight.isJournal,
+                  copyOnlyReason == nil {
             let captured = await Task.detached(priority: .userInitiated) {
                 AXContextReader.captureDetailed(
                     maxBefore: AXContextReader.joinBeforeCap,
@@ -2312,18 +2435,35 @@ final class Pipeline {
                 note = "Couldn't write the journal (\(error.localizedDescription)) — copied to the clipboard instead."
                 lastDeliveryWasJournal = false
             }
+        } else if let copyOnlyReason {
+            // Never ⌘V (or Return) into an app the user didn't start in.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            note = copyOnlyReason
         } else if settings.pasteAutomatically {
-            switch injector.deliver(text: text, pressReturnAfter: currentMode.pressReturnAfterPaste) {
-            case .pasted:
-                pasted = true
-            case .copiedOnly(let reason):
-                pasted = false
-                note = reason
+            // The join snapshot above awaited; if focus moved off the app we
+            // just brought back, don't follow it with a paste and a Return.
+            if let returnedTo,
+               NSWorkspace.shared.frontmostApplication?.processIdentifier != returnedTo.processIdentifier {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                note = "\(returnedTo.localizedName ?? "The app") lost focus before the paste. Text is on your clipboard — press ⌘V to paste."
+            } else {
+                switch injector.deliver(text: text, pressReturnAfter: currentMode.pressReturnAfterPaste) {
+                case .pasted:
+                    pasted = true
+                case .copiedOnly(let reason):
+                    pasted = false
+                    note = reason
+                }
             }
         } else {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
+        // The HUD shows `deliveryTarget` through `.done`; don't let it name an
+        // app the text never reached.
+        if !pasted { deliveryTarget = nil }
         // The text has landed: stop the end-to-end clock before the bookkeeping.
         recordEndToEnd(words: UsageStatsStore.wordCount(text))
         // Snapshot the entire dictation into history before flipping to .done.
@@ -2397,6 +2537,7 @@ final class Pipeline {
     }
 
     private func fail(_ message: String) {
+        deliveryTarget = nil
         state = .failed(message)
         doneFader = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
@@ -2424,6 +2565,12 @@ final class Pipeline {
             fail("Assistant Mode needs an LLM. Pick one in Settings → Models.")
             return
         }
+        // The selection a REPLACE overwrites lives in this app, so that's
+        // where it must go back to. Read synchronously, before the selection
+        // grab: by the time that's done the user may already be moving. Not
+        // when the result window is open — that's conversation mode, which
+        // never pastes.
+        rememberDeliveryTarget(resultWindowIsVisible?() == true ? nil : NSWorkspace.shared.frontmostApplication)
         state = .capturingSelection
         // Reset the early-release flag for this attempt — leftover `true`
         // from a prior aborted setup would silently swallow this press.
@@ -2698,6 +2845,7 @@ final class Pipeline {
             if !hasSelection {
                 inFlightAssistant = nil
                 nextAssistantIsContinuation = false
+                deliveryTarget = nil
                 state = .done(text: fact, pasted: false, note: stored ? "Remembered." : "Already remembered.")
                 if settings.playSounds { SoundEffects.shared.playDone() }
                 doneFader = Task { [weak self] in
@@ -2955,6 +3103,17 @@ final class Pipeline {
         } else {
             switch mode {
             case .replace:
+                // The selection lives in the app the hotkey fired in; if the
+                // user has since moved, go back there first (when the setting
+                // is on — `deliveryTarget` is nil otherwise). Before the
+                // editable check, which reads the system-wide focus.
+                if case .copyOnly(let reason) = await returnToDeliveryTarget() {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    pasted = false
+                    note = reason
+                    break
+                }
                 // Only synthesise ⌘V if the focused element is actually an editable
                 // text input. Otherwise the paste would land somewhere unintended —
                 // a URL bar, a search box on a web page the user wasn't typing
@@ -2989,6 +3148,9 @@ final class Pipeline {
                 note = "Copied — ⌘V to paste"
             }
         }
+
+        // Same as dictation: the HUD mustn't name an app the reply didn't reach.
+        if !pasted { deliveryTarget = nil }
 
         // Record what actually happened to the reply, now that it has. The
         // model's REPLACE/DRAFT classification is an intent; this is the
