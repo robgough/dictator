@@ -3,6 +3,10 @@ import SwiftUI
 // Accent tints live in HUDPalette.swift (shared with the compact HUD styles).
 
 struct DictationIslandContent: View {
+    /// Draw the live preview inside the recording layout. `IslandView` turns
+    /// this off and draws the preview below a fixed-height row area itself,
+    /// so the island's shape grows in the same layout pass as the text.
+    var showsPreview = true
     @Environment(AppState.self) private var state
     @State private var deviceManager = AudioDeviceManager.shared
 
@@ -166,7 +170,7 @@ struct DictationIslandContent: View {
                 // Compact well: no caption (the bordered italic text already
                 // reads as a draft) and the viewport sized so the top line
                 // isn't clipped.
-                if state.settings.realtimeInterimEnabled {
+                if showsPreview, state.settings.realtimeInterimEnabled {
                     InterimPreview(text: interim, tint: kind.tint)
                 }
             }
@@ -322,20 +326,12 @@ struct ModeChip: View {
     }
 }
 
-/// How many lines the live preview is showing, reported up to `IslandView`,
-/// whose shape has a fixed height per state and so has to be told to grow.
-/// (The pill sizes to its content and needs no help.)
-struct InterimPreviewLinesKey: PreferenceKey {
-    static let defaultValue = 0
-    static func reduce(value: inout Int, nextValue: () -> Int) { value = max(value, nextValue()) }
-}
-
 /// Live preview of the in-flight streaming transcript. It takes no room until
 /// the first words land, then grows a line at a time as the text wraps, up to
-/// `visibleLines`; past that it scrolls, the newest words pinned to the bottom
-/// and the oldest line fading as it rises out of view. Each step is one
-/// spring, which the island's shape follows (`InterimPreviewLinesKey`), so the
-/// HUD expands with the speech rather than opening on an empty well.
+/// `visibleLines`; past that the newest words stay pinned to the bottom and
+/// the oldest line fades as it rises out of view. Each step is one spring, and
+/// the HUD's shape sizes to its content, so the HUD expands with the speech
+/// rather than opening on an empty well.
 ///
 /// The words sit straight on the HUD rather than in an inset box: the box,
 /// grey italics in a recessed well, read as a disabled field rather than
@@ -344,7 +340,7 @@ struct InterimPreviewLinesKey: PreferenceKey {
 /// (see `StreamingTranscript`).
 struct InterimPreview: View {
     let text: String
-    /// The most lines shown before it scrolls.
+    /// The most lines shown before the oldest is clipped away.
     var visibleLines: Int = 3
     /// The capture's colour, for the caret.
     var tint: Color = .brandBlue
@@ -352,11 +348,10 @@ struct InterimPreview: View {
     /// Vertical room per line of the preview font (13 pt SF Rounded).
     static let lineSlot: CGFloat = 17
     /// Clear space under the newest line, so descenders aren't clipped at the
-    /// scroll edge (the scroll pins this spacer's bottom).
+    /// viewport's bottom edge.
     static let bottomInset: CGFloat = 3
     /// Space between the meter row and the first line, once there is one.
     static let gap: CGFloat = 6
-    private static let bottomAnchor = "interim-preview-bottom"
 
     /// Height the preview adds under the meter row when showing `lines`.
     static func height(lines: Int) -> CGFloat {
@@ -371,38 +366,33 @@ struct InterimPreview: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Word-level animated transcript, tuned for the realtime
-                    // engine's constant whole-buffer re-decodes: unchanged
-                    // words slide, replaced words cross-fade, new words rise
-                    // in — only what changed moves.
-                    StreamingTranscript(target: text, caretTint: tint,
-                                        fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot)
-                        .font(.system(size: 13, weight: .regular, design: .rounded))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: Int.self) { geo in
-                            // WordFlow is n lines plus (n − 1) × 2 pt of spacing.
-                            max(1, Int(((geo.size.height + 2) / Self.lineSlot).rounded()))
-                        } action: { contentLines = $0 }
-                    Color.clear
-                        .frame(height: Self.bottomInset)
-                        .id(Self.bottomAnchor)
-                }
-            }
-            .scrollIndicators(.hidden)
-            .scrollDisabled(true)
-            .frame(height: max(0, Self.height(lines: shownLines) - Self.gap))
+        // A viewport that clips, not a scroll view: the transcript takes its
+        // natural height and is pinned to the viewport's bottom, so the newest
+        // line is always in view and anything older rises out of the top.
+        // A scroll view pinned with scrollTo jumped whenever the viewport
+        // grew, because the scroll offset was clamped a frame after the
+        // resize; a bottom-aligned frame has no offset to clamp.
+        //
+        // Word-level animated transcript, tuned for the realtime engine's
+        // constant whole-buffer re-decodes: unchanged words slide, replaced
+        // words cross-fade, new words rise in — only what changed moves.
+        StreamingTranscript(target: text, caretTint: tint,
+                            fadeTop: contentLines > visibleLines, lineSlot: Self.lineSlot)
+            .font(.system(size: 13, weight: .regular, design: .rounded))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: Int.self) { geo in
+                // WordFlow is n lines plus (n − 1) × 2 pt of spacing.
+                max(1, Int(((geo.size.height + 2) / Self.lineSlot).rounded()))
+            } action: { contentLines = $0 }
+            .padding(.bottom, Self.bottomInset)
+            .frame(height: max(0, Self.height(lines: shownLines) - Self.gap), alignment: .bottom)
+            .coordinateSpace(.named(StreamingTranscript.viewportSpace))
+            .clipped()
             .padding(.top, shownLines == 0 ? 0 : Self.gap)
             .opacity(shownLines == 0 ? 0 : 1)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: shownLines)
-            .onChange(of: text) { _, _ in
-                proxy.scrollTo(Self.bottomAnchor, anchor: .bottom)
-            }
-        }
-        .padding(.horizontal, 2)
-        .preference(key: InterimPreviewLinesKey.self, value: shownLines)
+            .padding(.horizontal, 2)
     }
 }
 

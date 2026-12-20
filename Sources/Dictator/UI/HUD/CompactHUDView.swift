@@ -150,6 +150,10 @@ struct CompactHUDContent: View {
     /// the island's chrome). Only `.mini` changes the layout.
     let style: HUDStyle
     let hovering: Bool
+    /// Draw the live preview under the row. The island's compact style turns
+    /// this off and draws it below a fixed-height row area itself (see
+    /// `IslandView`), so its shape grows in the same layout pass as the text.
+    var showsPreview = true
 
     @State private var lastNonIdleState: PipelineState?
 
@@ -345,7 +349,7 @@ struct CompactHUDContent: View {
             // Live preview under the row: nothing until the first words,
             // then it grows a line at a time to three (see InterimPreview).
             if previewOn {
-                InterimPreview(text: interim, tint: tint)
+                if showsPreview { InterimPreview(text: interim, tint: tint) }
             } else if isMini, state.settings.realtimeInterimEnabled, !interim.isEmpty {
                 // The badge gets one line: the newest words, truncated at the
                 // head so the end of what you're saying stays in view. It

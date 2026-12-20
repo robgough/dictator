@@ -43,8 +43,6 @@ struct IslandView: View {
     /// screen edge — the shape entered view at peak velocity and the
     /// emergence read as a blink rather than a slide.
     @State private var islandHeight: CGFloat = IslandPanel.canvasSize.height
-    /// Lines the live preview is showing (`InterimPreviewLinesKey`).
-    @State private var previewLines = 0
 
     var body: some View {
         let geo = context.geometry
@@ -136,27 +134,41 @@ struct IslandView: View {
         case .hidden:
             EmptyView()
         case .dictation:
-            // Grows with the live preview as words arrive, a line at a time up
-            // to three (see `dictationHeight`). At three lines the full island
-            // plus a notch's inset is ~216 pt, inside IslandPanel's 220 pt
-            // canvas: more lines would need a taller canvas.
-            Group {
-                if compact {
-                    // No hover-cancel in the glyph slot here: the island's
-                    // ear is its pointer cancel target.
-                    CompactHUDContent(style: .islandSmall, hovering: false)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    DictationIslandContent()
+            // The row area keeps the fixed height every state has always had;
+            // the live preview hangs below it, inside the shape. The island
+            // takes its height from this stack in the same layout pass as the
+            // preview's own growth, so shape and text move together. (It used
+            // to be a fixed frame told the line count by a preference, which
+            // lagged a frame and re-centred the row in between: the jump.)
+            // At three lines the full island plus a notch's inset is ~216 pt,
+            // inside IslandPanel's 220 pt canvas: more would need a taller one.
+            VStack(spacing: 0) {
+                Group {
+                    if compact {
+                        // No hover-cancel in the glyph slot here: the island's
+                        // ear is its pointer cancel target.
+                        CompactHUDContent(style: .islandSmall, hovering: false, showsPreview: false)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        DictationIslandContent(showsPreview: false)
+                    }
+                }
+                .frame(height: compact ? 44 : 90)
+                if let preview = livePreview {
+                    // Overlaps the row area's bottom margin by exactly that
+                    // margin and gives it back underneath, so the first line
+                    // sits where it always did under the meter row.
+                    let margin: CGFloat = compact ? 10 : 23
+                    InterimPreview(text: preview.text, tint: preview.tint)
+                        .padding(.horizontal, compact ? 18 : 22)
+                        .padding(.top, -margin)
+                        .padding(.bottom, margin)
+                        .transition(.opacity)
                 }
             }
-            .frame(height: dictationHeight)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: dictationHeight)
-            .onPreferenceChange(InterimPreviewLinesKey.self) { lines in
-                MainActor.assumeIsolated { previewLines = lines }
-            }
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: livePreview == nil)
         }
     }
 
@@ -188,18 +200,13 @@ struct IslandView: View {
         return ""
     }
 
-    private var dictationHeight: CGFloat {
-        let previewing: Bool = {
-            if case .recording = state.pipeline.state { return state.settings.realtimeInterimEnabled }
-            return false
-        }()
-        // The live preview grows a line at a time as words arrive (it reports
-        // how many it's showing), and the shape grows with it on the same
-        // spring — so it opens up with the speech, not on an empty well.
-        let preview = previewing ? InterimPreview.height(lines: previewLines) : 0
-        // One 24 pt row + 10 pt padding (compact), or the 44 pt meter row +
-        // 14 pt padding, plus whatever the preview is showing.
-        return (compact ? 44 : 90) + preview
+    /// The live preview's text and colour while recording with the setting
+    /// on; nil otherwise.
+    private var livePreview: (text: String, tint: Color)? {
+        guard state.settings.realtimeInterimEnabled,
+              case .recording(_, let kind, let interim) = state.pipeline.state
+        else { return nil }
+        return (interim, kind.tint)
     }
 
     private func width(for mode: Mode, geo _: NotchGeometry) -> CGFloat {

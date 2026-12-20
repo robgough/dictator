@@ -68,7 +68,7 @@ struct StreamingTranscript: View {
                     // a layer property, so it costs no offscreen pass (unlike
                     // a gradient mask over the whole view).
                     .visualEffect { content, geometry in
-                        content.opacity(fade ? Self.topFade(maxY: geometry.frame(in: .scrollView).maxY, slot: slot) : 1)
+                        content.opacity(fade ? Self.topFade(maxY: geometry.frame(in: .named(Self.viewportSpace)).maxY, slot: slot) : 1)
                     }
                     .transition(.asymmetric(insertion: Self.appear, removal: Self.vanish))
             }
@@ -103,6 +103,11 @@ struct StreamingTranscript: View {
 
     /// 1 for a word whose bottom is a line and a half or more below the top
     /// of the viewport, falling to 0.12 as it rises out.
+    /// The coordinate space the clipping viewport around the transcript
+    /// declares (`InterimPreview`), so each word's fade is measured from the
+    /// viewport's top edge.
+    nonisolated static let viewportSpace = "interim-preview-viewport"
+
     nonisolated static func topFade(maxY: CGFloat, slot: CGFloat) -> Double {
         min(1, max(0.12, Double((maxY - 2) / (slot * 1.5))))
     }
