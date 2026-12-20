@@ -344,13 +344,32 @@ struct CompactHUDContent: View {
             .animation(.snappy(duration: 0.2), value: state.pipeline.currentMode.id)
             // Live preview under the row: nothing until the first words,
             // then it grows a line at a time to three (see InterimPreview).
-            // The mini badge never shows text while listening.
             if previewOn {
                 InterimPreview(text: interim, tint: tint)
+            } else if isMini, state.settings.realtimeInterimEnabled, !interim.isEmpty {
+                // The badge gets one line: the newest words, truncated at the
+                // head so the end of what you're saying stays in view. It
+                // opens under the row when the first words land and widens
+                // with them up to a cap.
+                Text(interim.trimmingCharacters(in: .whitespaces))
+                    .font(.system(size: 11, weight: .regular, design: .rounded))
+                    .foregroundStyle(.primary.opacity(0.85))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .frame(maxWidth: Self.miniPreviewWidth, alignment: .leading)
+                    .padding(.top, 3)
+                    .padding(.horizontal, 2)
+                    .contentTransition(.opacity)
+                    .transition(.opacity.combined(with: .offset(y: -3)))
             }
         }
         .frame(width: previewOn ? Self.previewWidth : nil)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: interim.isEmpty)
+        .animation(.easeOut(duration: 0.25), value: isMini ? interim : "")
     }
+
+    /// Widest the mini badge's one line of preview gets before it truncates.
+    private static let miniPreviewWidth: CGFloat = 200
 
     /// A working stage: glyph, rolling title, and the working wave in the
     /// stage's colour. The pill adds the Esc hint under the title; the badge

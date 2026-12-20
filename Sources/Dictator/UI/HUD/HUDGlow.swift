@@ -23,12 +23,13 @@ struct HUDGlow<S: Shape>: View {
 
     @Environment(AppState.self) private var state
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let look = Self.look(for: state.pipeline.state)
         ZStack {
-            GlowStroke(shape: shape, colors: look.colors, halo: halo)
-                .equatable()
+            DriftingGlow(shape: shape, colors: look.colors, halo: halo,
+                         paused: look.intensity == 0 || reduceMotion)
                 .id(look.colors)
                 .transition(.opacity)
         }
@@ -79,6 +80,47 @@ struct HUDGlow<S: Shape>: View {
         default: (.hudPurple, .hudPink)
         }
         return [lead, neighbours.0, neighbours.1]
+    }
+}
+
+/// Movement without redrawing: the halo is drawn three times with its
+/// colours rotated one place each time (lead–a–b, a–b–lead, b–lead–a), and
+/// those three fixed drawings crossfade in a slow cycle, so the colours seem
+/// to travel along the HUD. Each `GlowStroke` is equatable and never changes
+/// while this runs; the timeline only moves their opacities, which
+/// composite. One cycle takes `period` seconds; paused when the halo is
+/// invisible or Reduce Motion is on.
+private struct DriftingGlow<S: Shape>: View {
+    let shape: S
+    let colors: [Color]
+    let halo: CGFloat
+    let paused: Bool
+
+    private static var period: Double { 7 }
+
+    var body: some View {
+        let layers = (0..<colors.count).map { k in
+            Array(colors[k...] + colors[..<k])
+        }
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { timeline in
+            let phase = paused ? 0 : timeline.date.timeIntervalSinceReferenceDate / Self.period
+            ZStack {
+                ForEach(layers.indices, id: \.self) { k in
+                    GlowStroke(shape: shape, colors: layers[k], halo: halo)
+                        .equatable()
+                        .opacity(Self.weight(layer: k, of: layers.count, phase: phase))
+                }
+            }
+        }
+    }
+
+    /// Raised-cosine weights, one peak per layer spread evenly round the
+    /// cycle; they sum to 1 at every phase, so the halo's overall strength
+    /// doesn't pulse as it drifts.
+    private static func weight(layer k: Int, of n: Int, phase: Double) -> Double {
+        guard n > 1 else { return 1 }
+        let angle = 2 * Double.pi * (phase - Double(k) / Double(n))
+        return (1 + cos(angle)) / Double(n)
     }
 }
 
