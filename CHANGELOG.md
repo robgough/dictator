@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- The HUD now has a soft coloured glow around it, so it is easy to spot on a dark desktop; it brightens as you speak and takes on the colour of each step while it works.
 - Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Polish "kropka", are left to the formatting model to judge from the sentence, so "een goed punt" keeps its point.
 - Tell Dictator which languages you dictate in, during setup or in Settings → General, so spoken punctuation follows the right one; a mode's own spoken language still wins.
 - Select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; with nothing selected, start with "spell". With Learn from my corrections on, the fix is offered as a dictionary rule.

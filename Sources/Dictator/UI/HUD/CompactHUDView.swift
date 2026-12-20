@@ -104,23 +104,30 @@ struct CompactHUDView: View {
     }
 
     @ViewBuilder private var chrome: some View {
+        // Each branch is an explicit ZStack: the halo behind the shape.
         if isMini {
-            Capsule()
-                .fill(Color.black.opacity(0.88))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
+            ZStack {
+                HUDGlow(shape: Capsule(), halo: 12)
+                Capsule()
+                    .fill(Color.black.opacity(0.88))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
+            }
         } else {
             // Rounded rect rather than a true capsule: a single row is a
             // near-capsule at this radius, and the taller two-row layout
             // (with the live preview) still reads as one card instead of
             // sprouting 40 pt semicircular ends.
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
+            ZStack {
+                HUDGlow(shape: RoundedRectangle(cornerRadius: 20, style: .continuous), halo: 16)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.regularMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
+            }
         }
     }
 }

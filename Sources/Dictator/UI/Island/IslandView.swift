@@ -94,9 +94,12 @@ struct IslandView: View {
             .frame(width: width(for: mode, geo: geo))
             .padding(.top, geo.topInset + Self.topBleed)   // clear notch / menu bar / bleed
             .background(
-                IslandShape()
-                    .fill(.black)
-                    .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                ZStack {
+                    HUDGlow(shape: IslandShape(), halo: compact ? 14 : 18)
+                    IslandShape()
+                        .fill(.black)
+                        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                }
             )
             // Click the island itself: while recording it stops and
             // transcribes, and on a journal result it opens the file that was
