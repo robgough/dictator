@@ -85,6 +85,7 @@ private enum OnboardingStep: Int, CaseIterable {
         switch ScreenshotMode.shot {
         case "languages": return .languages
         case "models-step": return .models
+        case "ready-step": return .ready
         default: return .welcome
         }
     }
@@ -109,6 +110,9 @@ private enum OnboardingStep: Int, CaseIterable {
 private struct OnboardingView: View {
     let onComplete: () -> Void
     let onSkip: () -> Void
+
+    @Environment(AppState.self) private var state
+    @State private var manager = ModelManager.shared
 
     // The `languages` and `models-step` screenshots open straight on their step.
     @State private var step: OnboardingStep = OnboardingStep.screenshotStart
@@ -179,7 +183,20 @@ private struct OnboardingView: View {
                     .keyboardShortcut(.leftArrow, modifiers: [.command])
             }
 
-            if step == .ready {
+            if step == .models, modelsNeedAction {
+                Button("Not now") { advance(by: 1) }
+                Button(modelsRemainingMB > 0
+                       ? "Download \(SetupApply.sizeLabel(modelsRemainingMB)) and Continue"
+                       : "Use These and Continue") {
+                    let picks = modelPicks
+                    SetupSwitcher.shared.switchSpeech(picks.speech, state: state)
+                    SetupSwitcher.shared.switchFormatting(picks.formatting, state: state)
+                    advance(by: 1)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.brandBlue)
+                .keyboardShortcut(.defaultAction)
+            } else if step == .ready {
                 Button("Finish", action: onComplete)
                     .buttonStyle(.borderedProminent)
                     .tint(Color.brandBlue)
@@ -192,6 +209,28 @@ private struct OnboardingView: View {
                     .disabled(step == .permissions && micStatus == .notDetermined)
             }
         }
+    }
+
+    /// What the Models step is showing: the user's own picks after "Choose
+    /// myself", else the recommendation.
+    private var modelPicks: (speech: SetupRecommendation.Speech, formatting: SetupRecommendation.Formatting) {
+        let rec = SetupApply.recommendation(for: state.settings)
+        guard modelsChoosing else { return (rec.speech, rec.formatting) }
+        return (SetupApply.current(state.settings) ?? rec.speech, SetupApply.current(state.settings))
+    }
+
+    private var modelsRemainingMB: Int {
+        SetupApply.remainingMB(modelPicks.speech, modelPicks.formatting, manager)
+    }
+
+    /// Something shown isn't downloaded, or (re-running setup on a Mac that's
+    /// already set up) isn't what's in use and isn't on its way.
+    private var modelsNeedAction: Bool {
+        if modelsRemainingMB > 0 { return true }
+        let picks = modelPicks
+        let switcher = SetupSwitcher.shared
+        return (SetupApply.current(state.settings) != picks.speech && switcher.pendingSpeech != picks.speech)
+            || (SetupApply.current(state.settings) != picks.formatting && switcher.pendingFormatting != picks.formatting)
     }
 
     private func advance(by delta: Int) {
@@ -688,8 +727,7 @@ private struct ModelsStep: View {
                     applyRecommendation(force: true)
                 })
             } else {
-                RecommendedModels(onChoose: { choosing = true },
-                                  onDownload: { applyRecommendation(force: true) })
+                RecommendedModels(onChoose: { choosing = true })
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -707,8 +745,8 @@ private struct ModelsStep: View {
     /// The settings follow what's on screen; downloads wait for a click. On
     /// arrival that's first-run setup only, and only when the languages
     /// changed since last time, so a re-run of onboarding on a set-up Mac
-    /// doesn't move anyone's engine just by passing through. Clicking
-    /// "Download recommended" or "Use recommended" applies it regardless.
+    /// doesn't move anyone's engine just by passing through. There, the
+    /// footer's button switches once the models are ready (`SetupSwitcher`).
     private func applyRecommendation(force: Bool) {
         if !force {
             guard !state.settings.hasCompletedOnboarding, appliedFor != languagesKey else { return }
@@ -725,23 +763,22 @@ private struct RecommendedModels: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
     let onChoose: () -> Void
-    let onDownload: () -> Void
-
-    /// What a click would start: not on disk and not already coming.
-    private func idle(_ s: ModelDownloadState) -> Bool { !SetupApply.isReady(s) && SetupApply.progress(s) == nil }
 
     var body: some View {
         let rec = SetupApply.recommendation(for: state.settings)
         let speechState = SetupApply.state(rec.speech, manager)
         let formattingState = SetupApply.state(rec.formatting, manager)
-        let remainingMB = (idle(speechState) ? SetupApply.sizeMB(rec.speech) : 0)
-            + (idle(formattingState) ? SetupApply.sizeMB(rec.formatting) : 0)
         let examples = SetupRecommendation.punctuationExamples(for: state.settings.dictationLanguages,
                                                                primary: state.settings.effectivePrimaryDictationLanguage)
 
         VStack(alignment: .leading, spacing: 12) {
-            Text(SetupApply.languagesTitle(state.settings).map { "Recommended for \($0)" } ?? "Recommended for this Mac")
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
+            HStack {
+                Text(SetupApply.languagesTitle(state.settings).map { "Recommended for \($0)" } ?? "Recommended for this Mac")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                Spacer()
+                Button("Choose myself", action: onChoose)
+                    .buttonStyle(.borderless)
+            }
 
             ModelDownloadCard(
                 title: SetupApply.name(rec.speech),
@@ -752,7 +789,7 @@ private struct RecommendedModels: View {
                 state: speechState,
                 primaryLabel: "Speech",
                 primaryStyle: .required,
-                onDownload: { SetupApply.download(rec.speech, manager) },
+                onDownload: { SetupSwitcher.shared.switchSpeech(rec.speech, state: state) },
                 onCancel: { SetupApply.cancel(rec.speech, manager) }
             )
 
@@ -766,7 +803,7 @@ private struct RecommendedModels: View {
                     state: formattingState,
                     primaryLabel: "Formatting",
                     primaryStyle: .optional,
-                    onDownload: { SetupApply.download(rec.formatting, manager) },
+                    onDownload: { SetupSwitcher.shared.switchFormatting(rec.formatting, state: state) },
                     onCancel: { SetupApply.cancel(rec.formatting, manager) }
                 )
             case .apple:
@@ -783,23 +820,9 @@ private struct RecommendedModels: View {
                     .foregroundStyle(.secondary)
             }
 
-            HStack(spacing: 12) {
-                if remainingMB > 0 {
-                    Button("Download recommended · \(SetupApply.sizeLabel(remainingMB))") {
-                        onDownload()
-                        if idle(speechState) { SetupApply.download(rec.speech, manager) }
-                        if idle(formattingState) { SetupApply.download(rec.formatting, manager) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.brandBlue)
-                }
-                Button("Choose myself", action: onChoose)
-                    .buttonStyle(.borderless)
-            }
-
             Spacer(minLength: 0)
 
-            Text("Downloads continue in the background, so you can move on. The first dictation waits for the speech model.")
+            Text("Downloads continue in the background.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1304,13 +1327,39 @@ private struct ModelDownloadCard: View {
 
 private struct ReadyStep: View {
     @Environment(AppState.self) private var state
+    @State private var manager = ModelManager.shared
+
+    private var speech: SetupRecommendation.Speech {
+        SetupApply.current(state.settings) ?? .parakeet(id: ModelCatalog.defaultParakeet.id)
+    }
+    private var speechState: ModelDownloadState { SetupApply.state(speech, manager) }
+    /// Cohere (a Debug choice) has no `Speech` case; treat it as set up.
+    private var speechReady: Bool {
+        SetupApply.current(state.settings) as SetupRecommendation.Speech? == nil || SetupApply.isReady(speechState)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             StepHeading(
-                title: "You're set",
+                title: speechReady ? "You're set" : (SetupApply.isIdle(speechState) ? "One thing left" : "Almost ready"),
                 detail: "Hold the hotkey, speak, release. Dictator transcribes and pastes into whichever app has focus."
             )
+
+            // Dictation can't work without this one, so it stays in view
+            // until it's on disk.
+            if !speechReady {
+                ModelDownloadCard(
+                    title: SetupApply.name(speech),
+                    subtitle: "You can dictate as soon as this has downloaded.",
+                    sizeMB: SetupApply.sizeMB(speech),
+                    ramMB: SetupApply.ramMB(speech),
+                    state: speechState,
+                    primaryLabel: "Speech",
+                    primaryStyle: .required,
+                    onDownload: { SetupApply.download(speech, manager) },
+                    onCancel: { SetupApply.cancel(speech, manager) }
+                )
+            }
 
             HotkeyDisplay(
                 label: "Dictate",
@@ -1326,7 +1375,7 @@ private struct ReadyStep: View {
 
             // Only for people whose chosen model can do it. Everyone else would
             // be reading about a feature they can't switch on yet.
-            if WindowVisionContext.isConfigurable(
+            if speechReady, WindowVisionContext.isConfigurable(
                 engine: state.settings.llmEngine,
                 mlxModelID: state.settings.llmModelID
             ) {
@@ -1335,7 +1384,7 @@ private struct ReadyStep: View {
 
             Spacer(minLength: 0)
 
-            VStack(alignment: .leading, spacing: 6) {
+            if speechReady { VStack(alignment: .leading, spacing: 6) {
                 Text("Need to change anything?")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -1343,7 +1392,7 @@ private struct ReadyStep: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
+            } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

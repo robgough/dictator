@@ -154,6 +154,15 @@ enum SetupApply {
 
     static func isReady(_ state: ModelDownloadState) -> Bool { state == .ready }
 
+    /// Not on disk and not already coming.
+    static func isIdle(_ state: ModelDownloadState) -> Bool { !isReady(state) && progress(state) == nil }
+
+    /// What downloading this pair would still start, in MB.
+    static func remainingMB(_ s: SetupRecommendation.Speech, _ f: SetupRecommendation.Formatting,
+                            _ manager: ModelManager) -> Int {
+        (isIdle(state(s, manager)) ? sizeMB(s) : 0) + (isIdle(state(f, manager)) ? sizeMB(f) : 0)
+    }
+
     static func progress(_ state: ModelDownloadState) -> Double? {
         switch state {
         case .preparingDownload: 0
@@ -175,6 +184,10 @@ final class SetupSwitcher {
 
     private(set) var pendingSpeech: SetupRecommendation.Speech?
     private(set) var pendingFormatting: SetupRecommendation.Formatting?
+    /// What was set when Switch was clicked. If the user has since picked
+    /// something else themselves, that wins and the switch is dropped.
+    @ObservationIgnored private var speechBefore: SetupRecommendation.Speech?
+    @ObservationIgnored private var formattingBefore: SetupRecommendation.Formatting?
     @ObservationIgnored private var watcher: Task<Void, Never>?
 
     func switchSpeech(_ s: SetupRecommendation.Speech, state: AppState) {
@@ -183,6 +196,7 @@ final class SetupSwitcher {
             SetupApply.apply(s, to: &state.settings); state.save(); return
         }
         pendingSpeech = s
+        speechBefore = SetupApply.current(state.settings)
         SetupApply.download(s, manager)
         watch(state)
     }
@@ -193,6 +207,7 @@ final class SetupSwitcher {
             SetupApply.apply(f, to: &state.settings); state.save(); return
         }
         pendingFormatting = f
+        formattingBefore = SetupApply.current(state.settings)
         SetupApply.download(f, manager)
         watch(state)
     }
@@ -217,13 +232,17 @@ final class SetupSwitcher {
                 let manager = ModelManager.shared
                 if let s = self.pendingSpeech {
                     let st = SetupApply.state(s, manager)
-                    if st == .ready {
+                    if SetupApply.current(state.settings) != self.speechBefore {
+                        self.pendingSpeech = nil
+                    } else if st == .ready {
                         SetupApply.apply(s, to: &state.settings); state.save(); self.pendingSpeech = nil
                     } else if Self.stopped(st) { self.pendingSpeech = nil }
                 }
                 if let f = self.pendingFormatting {
                     let st = SetupApply.state(f, manager)
-                    if st == .ready {
+                    if SetupApply.current(state.settings) != self.formattingBefore {
+                        self.pendingFormatting = nil
+                    } else if st == .ready {
                         SetupApply.apply(f, to: &state.settings); state.save(); self.pendingFormatting = nil
                     } else if Self.stopped(st) { self.pendingFormatting = nil }
                 }

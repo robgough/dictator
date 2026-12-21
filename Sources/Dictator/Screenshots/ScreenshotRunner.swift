@@ -55,7 +55,7 @@ enum ScreenshotRunner {
         case "hud-film":        filmHUD()
         case "languages":       captureLanguagesOnboarding()
         case "languages-sheet": captureLanguagesSheet()
-        case "models-step":     captureModelsStep()
+        case "models-step", "ready-step": captureModelsStep()
         case "models-rec":      captureModelsRecommendation()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")

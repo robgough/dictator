@@ -1372,7 +1372,7 @@
         <div class="two-col">
             <div class="mode" style="--mode-color: #f59e0b;">
                 <h3>Quick</h3>
-                <p>No model at all. Spoken cues and your dictionary still apply, so it isn't literally unprocessed — it's the fastest path from speech to text, and the one to use for languages the cleanup models handle poorly.</p>
+                <p>No model at all. Spoken cues and your dictionary still apply, so it isn't literally unprocessed — it's the fastest path from speech to text.</p>
                 <div class="ba">
                     <p class="said"><b>Say</b><span>"let's ship it friday comma before the demo"</span></p>
                     <p class="got"><b>Get</b><span>let's ship it friday, before the demo</span></p>
@@ -1582,12 +1582,13 @@
                     <tr><th>Model</th><th>Disk</th><th>RAM</th><th>Notes</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td class="model-name">Parakeet TDT v3 (multilingual)</td><td class="size">475 MB</td> <td class="size">~700 MB</td>  <td class="note">Default. Apple Neural Engine, ~60–70× realtime. 25 European languages.</td></tr>
+                    <tr><td class="model-name">Parakeet Ultra (multilingual)</td><td class="size">615 MB</td> <td class="size">~750 MB</td>  <td class="note">Default. Runs on the Neural Engine, 21 languages, live preview.</td></tr>
+                    <tr><td class="model-name">Parakeet TDT v3 (multilingual)</td><td class="size">475 MB</td> <td class="size">~700 MB</td>  <td class="note">The earlier version of Ultra. Same languages, a few more mistakes.</td></tr>
                     <tr><td class="model-name">Parakeet TDT v2 (English)</td>    <td class="size">475 MB</td>  <td class="size">~700 MB</td>  <td class="note">Slightly better English accuracy than v3.</td></tr>
                     <tr><td class="model-name">Whisper Tiny (English)</td>       <td class="size">75 MB</td>   <td class="size">~150 MB</td>  <td class="note">Fastest, lowest accuracy.</td></tr>
                     <tr><td class="model-name">Whisper Base (English)</td>       <td class="size">140 MB</td>  <td class="size">~250 MB</td>  <td class="note">Good balance for short utterances.</td></tr>
                     <tr><td class="model-name">Whisper Small (English)</td>      <td class="size">470 MB</td>  <td class="size">~700 MB</td>  <td class="note">Solid accuracy. The default if you switch to Whisper.</td></tr>
-                    <tr><td class="model-name">Whisper Large v3 Turbo</td>       <td class="size">1.5 GB</td>  <td class="size">~2 GB</td>    <td class="note">Best quality, around 100 languages.</td></tr>
+                    <tr><td class="model-name">Whisper Large v3 Turbo</td>       <td class="size">1.5 GB</td>  <td class="size">~2 GB</td>    <td class="note">Adds 13 languages Parakeet can’t hear, including Norwegian, Japanese and Turkish. Slower.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -1598,7 +1599,7 @@
         <div class="ram-tiers">
             <div class="ram-tier lean">
                 <h4>16 GB <span class="tag">Minimum</span></h4>
-                <p>Default is <strong>Qwen 3.5 2B</strong>. The 4B works too if Dictator is the only memory-hungry thing open.</p>
+                <p>Default is <strong>Qwen 3.5 2B</strong> for English, and <strong>Qwen 3.5 4B</strong> if you dictate in anything else.</p>
             </div>
             <div class="ram-tier balanced">
                 <h4>24 GB <span class="tag">Recommended</span></h4>
@@ -1617,7 +1618,7 @@
                 </thead>
                 <tbody>
                     <tr><td class="model-name">Qwen 3.5 2B (4-bit)</td>   <td class="size">1.8 GB</td> <td class="size">~1.6 GB</td>   <td class="size">16 GB</td> <td class="note">Snappy. Decent formatting, weaker on assistant work.</td></tr>
-                    <tr><td class="model-name">Qwen 3.5 4B (4-bit)</td>   <td class="size">3.1 GB</td> <td class="size">~2.7 GB</td>   <td class="size">24 GB</td> <td class="note">Good balance of quality and speed. The default.</td></tr>
+                    <tr><td class="model-name">Qwen 3.5 4B (4-bit)</td>   <td class="size">3.1 GB</td> <td class="size">~2.7 GB</td>   <td class="size">16 GB</td> <td class="note">Good balance of quality and speed. The default.</td></tr>
                     <tr><td class="model-name">Qwen 3.5 9B (4-bit)</td>   <td class="size">6.0 GB</td> <td class="size">~5.9 GB</td>   <td class="size">32 GB</td> <td class="note">Higher quality. Can read your screen. Holds long conversations cheaply.</td></tr>
                     <tr><td class="model-name">Gemma 4 E2B (QAT 4-bit)</td><td class="size">4.4 GB</td> <td class="size">~4 GB</td>    <td class="size">24 GB</td> <td class="note">Gemini 3 lineage. Runs lighter than the download size suggests.</td></tr>
                     <tr><td class="model-name">Gemma 4 E4B (QAT MXFP4)</td><td class="size">6.7 GB</td> <td class="size">~6 GB</td>    <td class="size">32 GB</td> <td class="note">What Dictator Meetings recommends.</td></tr>
@@ -1648,10 +1649,10 @@
             <div class="tradeoff-card">
                 <h3>What you give up</h3>
                 <ul>
-                    <li><strong>RAM.</strong> With Apple's foundation model doing the LLM work, any Apple Intelligence–capable Mac is fine. With an MLX model instead: 16 GB minimum, 24 GB+ for the 4B, more above that.</li>
+                    <li><strong>RAM.</strong> With Apple's foundation model doing the LLM work, any Apple Intelligence–capable Mac is fine. With an MLX model instead: 16 GB minimum, 32 GB for the 9B, more above that.</li>
                     <li><strong>Speed.</strong> A small local model takes a second or two per pass. A frontier cloud model has orders of magnitude more compute behind it.</li>
                     <li><strong>Ceiling.</strong> Apple's model and a small MLX model — even Gemma 4 E4B — are not Claude. For dictation cleanup they're plenty; for genuinely hard text work the frontier still wins.</li>
-                    <li><strong>First run.</strong> The speech model (~500 MB) downloads on first dictation. An MLX language model is another 0.8–6.7 GB on top.</li>
+                    <li><strong>First run.</strong> The speech model (~600 MB) downloads during setup. An MLX language model is another 1.8–11 GB on top.</li>
                     <li><strong>Heat.</strong> Sustained inference uses the GPU and Neural Engine. Your Mac will get warm under heavy use.</li>
                 </ul>
             </div>
@@ -2004,7 +2005,7 @@
             </div>
             <div class="feature">
                 <h3>English, or the rest of Europe</h3>
-                <p>First launch asks which speech model you want: English-only, which doesn't split its capacity across other languages, or multilingual (French, German, Spanish, Italian, Dutch and more). Change your mind later in Settings.</p>
+                <p>First launch asks which speech model you want: English-only, which doesn't split its capacity across other languages, or multilingual, which covers 21 languages. Pick yours and it shows how well each one works. Change your mind later in Settings.</p>
             </div>
             <div class="feature">
                 <h3>The first download survives real life</h3>
@@ -2161,7 +2162,8 @@
 
         <details>
             <summary>What languages does it transcribe?</summary>
-            <p>The default engine — Parakeet TDT v3 on the Neural Engine — covers 25 European languages. For wider reach, switch to Whisper Large v3 Turbo in Settings (around 100 languages). The cleanup styles are English-centric, so for other languages you'll usually want the Quick style: the transcript ships through with your spoken cues and dictionary still applied.</p>
+            <p>21 on Mac, iPhone and iPad. English, German, Spanish, French, Italian, Portuguese, Russian and Ukrainian work best. Dutch, Polish, Czech, Slovak, Croatian, Romanian, Bulgarian and Finnish work well for most people. Swedish, Danish, Hungarian, Slovenian and Greek vary more.</p>
+            <p>On the Mac, Whisper Large v3 Turbo brings it to 34, adding Norwegian, Catalan, Turkish, Japanese, Korean and more. Setup asks which languages you speak and suggests models to suit. You can say punctuation in your own language, too. <a href="https://github.com/robgough/dictator/blob/main/LANGUAGES.md">How we tested, and every result</a>.</p>
         </details>
 
         <details>
@@ -2186,9 +2188,9 @@
             <span><strong>Apple Silicon</strong> Mac</span>
             <span><strong>macOS 26</strong> or newer</span>
             <span><strong>Apple Intelligence</strong> enabled — or 16 GB+ RAM to run an MLX language model instead</span>
-            <span><strong>~500 MB</strong> of disk for the speech model</span>
+            <span><strong>~600 MB</strong> of disk for the speech model</span>
         </p>
-        <p class="table-footnote">With Apple Intelligence on, the language-model passes go through Apple's system-resident model, so the in-process RAM cost is effectively zero. The MLX models are there in Settings if you'd rather not use it: the 2B fits a 16 GB Mac comfortably, the 4B wants 24 GB+, and each row carries a Fits / Tight / Too large chip so the cost is visible before you switch.</p>
+        <p class="table-footnote">With Apple Intelligence on, the language-model passes go through Apple's system-resident model, so the in-process RAM cost is effectively zero. The MLX models are there in Settings if you'd rather not use it: the 2B and 4B fit a 16 GB Mac, the 9B wants 32 GB, and each row carries a Fits / Tight / Too large chip so the cost is visible before you switch.</p>
     </section>
 
     <section id="meetings-faq" class="faq platform-meetings">

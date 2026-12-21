@@ -6,9 +6,9 @@ import Foundation
 /// and `scratch/setup-recommendation-check` can run it over every case.
 ///
 /// Where the rules come from (December 2026):
-/// - **Speech.** Parakeet Ultra is the most accurate and fastest engine in
-///   every language it hears (`testdata/fleurs/results-2026-12.md`). It
-///   can't hear Norwegian (64% WER, comes out Swedish), Catalan (70%) or the
+/// - **Speech.** Parakeet Ultra is level with or better than Whisper Turbo in
+///   most languages it hears, 10–15× faster, and the only one of the two with
+///   a live preview (`testdata/fleurs/results-2026-12.md`). It can't hear Norwegian (64% WER, comes out Swedish), Catalan (70%) or the
 ///   Whisper-only languages, and Greek is 32% on it (no `ς` in its
 ///   vocabulary) against 12.7% on Whisper Large v3 Turbo; those go to
 ///   Turbo. Swedish is also better on Turbo (10.1 vs 13.9) but not by enough
@@ -72,7 +72,6 @@ struct SetupRecommendation: Equatable, Sendable {
     static func make(_ inputs: Inputs) -> SetupRecommendation {
         let languages = inputs.languages.filter { $0 != .auto }
         let nonEnglish = languages.filter { $0 != .english }
-        let names = Self.list(languages.map(\.localizedName))
 
         // MARK: Speech
         let unheard = languages.filter { $0.supportTier(on: .parakeet) == nil }
@@ -81,15 +80,24 @@ struct SetupRecommendation: Equatable, Sendable {
         let speechReason: String
         if !unheard.isEmpty {
             speech = .whisper(id: ModelCatalog.whisperTurboID)
-            speechReason = "Parakeet can’t hear \(Self.list(unheard.map(\.localizedName)))."
+            let varies = unheard.filter { $0.supportTier(on: .whisperMultilingual) == .varies }
+            speechReason = "Parakeet can’t hear \(Self.shortList(unheard))."
+                + (varies.isEmpty ? "" : varies == unheard ? " Results vary." : " Results vary in \(Self.shortList(varies)).")
         } else if !betterOnWhisper.isEmpty {
             speech = .whisper(id: ModelCatalog.whisperTurboID)
-            speechReason = "Makes fewer than half Parakeet’s mistakes in \(Self.list(betterOnWhisper.map(\.localizedName)))."
+            speechReason = "Makes fewer than half Parakeet’s mistakes in \(Self.shortList(betterOnWhisper))."
         } else {
             speech = .parakeet(id: ModelCatalog.defaultParakeet.id)
-            speechReason = languages.isEmpty
-                ? "Most accurate in our tests, and the fastest."
-                : "Most accurate for \(names) in our tests, and the fastest."
+            // Not "most accurate": Whisper beats it in Swedish and Danish, and
+            // is level in English. Speed and the tier are what's true of all.
+            let varies = languages.filter { $0.supportTier(on: .parakeet) == .varies }
+            if !varies.isEmpty {
+                speechReason = "Fast, with a live preview. Results vary in \(Self.shortList(varies))."
+            } else if languages.isEmpty {
+                speechReason = "Fast and accurate, with a live preview."
+            } else {
+                speechReason = "Fast and accurate in \(languages.count > 3 ? "all your languages" : Self.shortList(languages)), with a live preview."
+            }
         }
 
         // MARK: Formatting
@@ -122,7 +130,7 @@ struct SetupRecommendation: Equatable, Sendable {
                 formatting = .mlx(id: keeper)
                 let measured = nonEnglish.filter { Self.appleTranslationMeasured.contains($0) }
                 if inputs.appleUsable, let first = measured.first {
-                    formattingReason = "Keeps \(first.localizedName) in \(first.localizedName). Apple’s built-in model switched about 1 in 4 short ones to English."
+                    formattingReason = "Keeps \(first.localizedName) in \(first.localizedName). Apple’s built-in model switched about 1 in 4 short non-English dictations to English."
                 } else if let untested = nonEnglish.first(where: { $0.supportTier(on: .parakeet) == nil }) {
                     // The formatting checks ran on Parakeet's languages only.
                     formattingReason = "Smaller models lean towards English. Not yet tested in \(untested.localizedName)."
@@ -186,8 +194,9 @@ struct SetupRecommendation: Equatable, Sendable {
             return nil
         case .apple:
             guard !nonEnglish.isEmpty else { return nil }
-            if let measured = nonEnglish.first(where: { appleTranslationMeasured.contains($0) }) {
-                return "Apple’s built-in model switched about 1 in 4 short \(measured.localizedName) dictations to English in our tests."
+            if nonEnglish.contains(where: { appleTranslationMeasured.contains($0) }) {
+                // Pooled over those five languages, so no single one is named.
+                return "Apple’s built-in model switched about 1 in 4 short non-English dictations to English in our tests."
             }
             return "Apple’s built-in model switched some short dictations to English in our tests."
         case .mlx(let id):
@@ -226,6 +235,11 @@ struct SetupRecommendation: Equatable, Sendable {
         case 1: return names[0]
         default: return names.dropLast().joined(separator: ", ") + " and " + names.last!
         }
+    }
+
+    /// `list`, or "4 of your languages" once naming them would run on.
+    static func shortList(_ languages: [DictationLanguage]) -> String {
+        languages.count > 3 ? "\(languages.count) of your languages" : list(languages.map(\.localizedName))
     }
 
     // MARK: - Spoken punctuation examples

@@ -119,7 +119,7 @@ public enum DictationLanguage: String, Codable, CaseIterable, Identifiable, Send
     ///
     /// Whisper covers all of these, so the warning is Parakeet-only.
     ///
-    /// Norwegian and Catalan are in Parakeet's nominal 25 but not in fact:
+    /// Norwegian and Catalan aren't among Parakeet's 25, and testing agrees:
     /// on FLEURS it writes Norwegian as Swedish (64% WER) and Catalan as
     /// something other than Catalan (70%) — `testdata/fleurs/results-2026-12.md`. Keep this in
     /// step with `supportTier(on:)` in `LanguageSupport.swift`.

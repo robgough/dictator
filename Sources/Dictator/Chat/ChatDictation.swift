@@ -57,6 +57,10 @@ final class ChatDictation {
     /// Begin recording. No-op if already busy.
     func begin() {
         guard phase == .idle else { return }
+        if let problem = ModelManager.shared.speechModelProblem(AppState.shared.settings) {
+            errorMessage = problem.message
+            return
+        }
         start()
     }
 

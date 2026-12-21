@@ -122,7 +122,7 @@ struct SettingsView: View {
                 }
             } header: {
                 InfoHeader("Transcription Model", info: """
-                v3 transcribes English and about 25 European languages.
+                v3 transcribes 21 European languages, English included.
                 v2 is English only, and a little more accurate at it.
                 Ultra is a more accurate v3 with the same languages, and a larger download (about 615 MB).
 

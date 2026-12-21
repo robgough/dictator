@@ -53,9 +53,7 @@ System Settings → Privacy & Security → Accessibility → add `Dictator.app` 
 ## Usage
 
 1. Click the menu-bar icon → **Settings…**
-2. **Models** tab → download one Whisper model + one LLM model. Defaults:
-   - Whisper Small (English) — 470 MB
-   - Llama 3.2 3B Instruct (4-bit) — 1.9 GB
+2. First-run setup asks which languages you dictate in, then suggests and downloads models that suit them and your Mac. Change them later in **Models**. See [LANGUAGES.md](LANGUAGES.md) for what's supported and how it was tested.
 3. **General** tab → choose your trigger:
    - **Keyboard combination** (default ⌥⌘D, fully customisable) — hold to record, release to transcribe.
    - **Modifier-only** (Right Option, Right Command, fn, …) — distinguishes left vs right via key code.

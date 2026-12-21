@@ -642,7 +642,7 @@ struct OnboardingSheet: View {
         let v3Card = ModelOption(
             id: "parakeet-tdt-0.6b-v3",
             title: "Parakeet (multilingual)",
-            base: "Around 460 MB. Supports English plus French, German, Spanish, Italian, Dutch, and other European languages."
+            base: "Around 460 MB. 21 European languages, English included."
         )
         let v2Card = ModelOption(
             id: "parakeet-tdt-0.6b-v2",

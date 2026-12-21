@@ -293,7 +293,23 @@ final class Pipeline {
     /// dispatch needs to happen on the *current* settings snapshot, not whatever
     /// AppState happens to hold right now.
     private func currentLLM() -> (any LLMEngine)? {
-        settings.activeLLMEngine()
+        // A model that isn't on disk counts as none: the engine would
+        // download gigabytes in the middle of the dictation.
+        guard ModelManager.shared.formattingModelProblem(settings) == nil else { return nil }
+        return settings.activeLLMEngine()
+    }
+
+    /// Stops a recording whose speech model isn't on disk, saying so, rather
+    /// than letting it download unprompted. Opens Settings → Models, where the
+    /// download button is, unless it's already on its way.
+    private func speechModelMissing() -> Bool {
+        guard let problem = ModelManager.shared.speechModelProblem(settings) else { return false }
+        fail(problem.message)
+        if !problem.isDownloading {
+            SettingsWindowController.shared.model.section = .models
+            SettingsWindowController.shared.show()
+        }
+        return true
     }
 
     /// Loads the speech model up front when it isn't resident, under
@@ -794,6 +810,7 @@ final class Pipeline {
             break
         }
         guard case .idle = state else { return }
+        if speechModelMissing() { return }
         // A correction the user made after the *previous* dictation is most
         // likely to have happened in the seconds just before this one — they
         // fixed the name and went straight back to dictating. Report it now
@@ -1187,6 +1204,10 @@ final class Pipeline {
 
         var text = trimmed
         var warning: String? = nil
+        if llm == nil, !currentMode.passes.isEmpty,
+           let problem = ModelManager.shared.formattingModelProblem(settings) {
+            warning = "Plain transcript: \(problem.message)"
+        }
         var deterministicApplied = false
 
         // The user dictionary + mined document-spelling restore. Deterministic,
@@ -2572,6 +2593,11 @@ final class Pipeline {
         guard case .idle = state else { return }
         guard settings.llmEngine != .none else {
             fail("Assistant Mode needs an LLM. Pick one in Settings → Models.")
+            return
+        }
+        if speechModelMissing() { return }
+        if let problem = ModelManager.shared.formattingModelProblem(settings) {
+            fail(problem.message)
             return
         }
         // The selection a REPLACE overwrites lives in this app, so that's
