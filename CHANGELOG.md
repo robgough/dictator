@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- Settings → Usage now shows your last year of dictation as a heat map across the full width of the page, one square per day; hover a day to see its date and how many dictations it had.
 - The small island no longer bunches its working steps in the middle: the icon and title sit at the left and the activity wave at the right, like the large island.
 - The bottom-of-screen pill no longer flickers when your words wrap onto a new line: the text slides up together, and new words fade in once it has settled.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".

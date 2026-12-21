@@ -26,7 +26,7 @@ private struct AboutStats: View {
     @State private var deviceCount: Int = 0
     @State private var currentStreak: Int = 0
     @State private var bestStreak: Int = 0
-    @State private var recentDays: [(date: Date, count: Int)] = []
+    @State private var dailyCounts: [String: Int] = [:]
 
     var body: some View {
         AboutSection(title: "Your usage") {
@@ -64,7 +64,7 @@ private struct AboutStats: View {
                         currentStreak: currentStreak,
                         bestStreak: bestStreak,
                         wordsPerMinute: stats.wordsPerMinute,
-                        days: recentDays
+                        dailyCounts: dailyCounts
                     )
                 }
                 if stats.llmTokensIn + stats.llmTokensOut > 0 {
@@ -94,12 +94,12 @@ private struct AboutStats: View {
             deviceCount = UsageStatsStore.shared.deviceCount
             currentStreak = UsageStatsStore.shared.currentStreak
             bestStreak = UsageStatsStore.shared.bestStreak
-            recentDays = UsageStatsStore.shared.recentDays(HabitCard.dayCount)
+            dailyCounts = UsageStatsStore.shared.dailyCounts
         }
     }
 }
 
-/// Streak, speaking rate, and the last quarter's activity.
+/// Streak, speaking rate, and the last year's activity.
 ///
 /// Sits below the two flow cards because it cuts across them in a different
 /// way: those answer "how much have I done", this answers "how is this going".
@@ -109,11 +109,7 @@ private struct HabitCard: View {
     let currentStreak: Int
     let bestStreak: Int
     let wordsPerMinute: Int?
-    let days: [(date: Date, count: Int)]
-
-    /// Thirteen weeks. Long enough to show a habit forming, short enough that
-    /// the squares stay legible at the pane's width without scrolling.
-    static let dayCount = 91
+    let dailyCounts: [String: Int]
 
     private var tint: Color { .orange }
 
@@ -147,7 +143,7 @@ private struct HabitCard: View {
                 }
             }
 
-            ActivityStrip(days: days, tint: tint)
+            YearHeatMap(dailyCounts: dailyCounts, tint: tint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -162,63 +158,215 @@ private struct HabitCard: View {
     }
 }
 
-/// A column-per-week grid of day squares, oldest week on the left — the
-/// contribution-graph shape, which people already know how to read.
-private struct ActivityStrip: View {
-    let days: [(date: Date, count: Int)]
+/// The last year as a contribution graph: one column per week, oldest on the
+/// left, one row per weekday, each square a day shaded by how many dictations
+/// it saw. The shape people already know how to read from GitHub.
+///
+/// Calendar-aligned rather than a plain run of days, so a row is always the
+/// same weekday and month labels can sit over the week each month starts in.
+/// Days before the first one on record are drawn as blank outlines rather
+/// than as zero: "you hadn't started yet" and "you didn't dictate" are
+/// different facts, and a new install should look like a year waiting to be
+/// filled in, not a year of failure.
+private struct YearHeatMap: View {
+    let dailyCounts: [String: Int]
     let tint: Color
 
-    private static let square: CGFloat = 9
-    private static let gap: CGFloat = 2
+    /// Fifty-three columns covers every day of the last 365 whatever weekday
+    /// today is.
+    private static let weekCount = 53
+    private static let gap: CGFloat = 3
+    private static let weekdayLabelWidth: CGFloat = 28
+    private static let monthLabelHeight: CGFloat = 14
 
-    /// Busiest day in the window, so the shading scales to how this particular
-    /// person dictates rather than to a number picked in advance.
-    private var peak: Int {
-        max(1, days.map(\.count).max() ?? 1)
+    @State private var width: CGFloat = 0
+
+    private enum Cell {
+        case future
+        case beforeFirstDay(Date)
+        case day(Date, count: Int)
     }
 
-    /// Split into columns of seven, in order. The first column may be short if
-    /// the window doesn't start on a week boundary — it's a density strip, not
-    /// a calendar, so the days simply run in sequence.
-    private var weeks: [[(date: Date, count: Int)]] {
-        stride(from: 0, to: days.count, by: 7).map { start in
-            Array(days[start..<min(start + 7, days.count)])
+    private struct Grid {
+        /// `columns[week][row]`, row 0 being the calendar's first weekday.
+        var columns: [[Cell]]
+        /// The date in row 0 of each column, for the month labels.
+        var weekStarts: [Date]
+        /// The weekday number (1 = Sunday) of each row.
+        var rowWeekdays: [Int]
+        /// Quartile cut points over the window's active days.
+        var thresholds: (Int, Int, Int)
+        var uniform: Bool
+    }
+
+    private var grid: Grid {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let todayKey = UsageStatsStore.dayKey(for: today)
+        let firstKey = dailyCounts.filter { $0.value > 0 }.keys.min()
+        let thisWeek = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        let origin = calendar.date(byAdding: .weekOfYear, value: -(Self.weekCount - 1), to: thisWeek) ?? thisWeek
+
+        var columns: [[Cell]] = []
+        var weekStarts: [Date] = []
+        var active: [Int] = []
+        for week in 0..<Self.weekCount {
+            var column: [Cell] = []
+            for row in 0..<7 {
+                guard let date = calendar.date(byAdding: .day, value: week * 7 + row, to: origin) else {
+                    column.append(.future)
+                    continue
+                }
+                if row == 0 { weekStarts.append(date) }
+                let key = UsageStatsStore.dayKey(for: date)
+                if key > todayKey {
+                    column.append(.future)
+                } else if let firstKey, key >= firstKey {
+                    let count = dailyCounts[key] ?? 0
+                    if count > 0 { active.append(count) }
+                    column.append(.day(date, count: count))
+                } else {
+                    column.append(.beforeFirstDay(date))
+                }
+            }
+            columns.append(column)
         }
+
+        let first = calendar.firstWeekday
+        let rowWeekdays = (0..<7).map { (first - 1 + $0) % 7 + 1 }
+
+        // Quartiles of the days that had any use, not fractions of the peak:
+        // one marathon day would otherwise push every ordinary day into the
+        // palest shade.
+        let sorted = active.sorted()
+        let thresholds: (Int, Int, Int)
+        if sorted.isEmpty {
+            thresholds = (0, 0, 0)
+        } else {
+            func at(_ q: Double) -> Int { sorted[min(sorted.count - 1, Int(Double(sorted.count) * q))] }
+            thresholds = (at(0.25), at(0.5), at(0.75))
+        }
+        let uniform = sorted.first == sorted.last
+        return Grid(columns: columns, weekStarts: weekStarts, rowWeekdays: rowWeekdays,
+                    thresholds: thresholds, uniform: uniform)
+    }
+
+    /// Squares grow to fill the card, so the year spans the pane at any
+    /// window width instead of huddling at the left.
+    private var cell: CGFloat {
+        let available = width - Self.weekdayLabelWidth - Self.gap * CGFloat(Self.weekCount - 1)
+        return min(18, max(5, available / CGFloat(Self.weekCount)))
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Self.gap) {
-            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                VStack(spacing: Self.gap) {
-                    ForEach(Array(week.enumerated()), id: \.offset) { _, day in
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(fill(for: day.count))
-                            .frame(width: Self.square, height: Self.square)
-                            .help(label(for: day))
+        let grid = self.grid
+        let cell = self.cell
+        let step = cell + Self.gap
+        VStack(alignment: .leading, spacing: 4) {
+            monthLabels(grid, step: step)
+                .frame(height: Self.monthLabelHeight)
+                .padding(.leading, Self.weekdayLabelWidth)
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: Self.gap) {
+                    ForEach(0..<7, id: \.self) { row in
+                        Text(weekdayLabel(grid.rowWeekdays[row]))
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                            .frame(width: Self.weekdayLabelWidth, height: cell, alignment: .leading)
+                    }
+                }
+                HStack(alignment: .top, spacing: Self.gap) {
+                    ForEach(0..<grid.columns.count, id: \.self) { week in
+                        VStack(spacing: Self.gap) {
+                            ForEach(0..<7, id: \.self) { row in
+                                square(grid.columns[week][row], grid: grid, size: cell)
+                            }
+                        }
                     }
                 }
             }
-            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .opacity(width > 0 ? 1 : 0)
+    }
+
+    @ViewBuilder
+    private func square(_ cell: Cell, grid: Grid, size: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: max(1.5, size * 0.22), style: .continuous)
+        switch cell {
+        case .future:
+            Color.clear.frame(width: size, height: size)
+        case .beforeFirstDay(let date):
+            shape
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+                .frame(width: size, height: size)
+                .help("\(Self.dateLabel(date)): nothing recorded yet")
+        case .day(let date, let count):
+            shape
+                .fill(fill(count: count, grid: grid))
+                .frame(width: size, height: size)
+                .help(Self.countLabel(date: date, count: count))
         }
     }
 
-    /// Four steps rather than a continuous ramp: a gradient across a hundred
-    /// tiny squares reads as noise, while a few discrete levels are
-    /// comparable at a glance.
-    private func fill(for count: Int) -> Color {
-        guard count > 0 else { return Color.primary.opacity(0.06) }
-        let level = Double(count) / Double(peak)
-        switch level {
-        case ..<0.34: return tint.opacity(0.35)
-        case ..<0.67: return tint.opacity(0.6)
-        default:      return tint.opacity(0.9)
-        }
+    /// Four shades plus an unused-day grey. Discrete steps rather than a
+    /// continuous ramp: a gradient across hundreds of tiny squares reads as
+    /// noise, while a few levels compare at a glance.
+    private func fill(count: Int, grid: Grid) -> Color {
+        guard count > 0 else { return Color.primary.opacity(0.08) }
+        if grid.uniform { return tint.opacity(0.75) }
+        let (q1, q2, q3) = grid.thresholds
+        if count > q3 { return tint }
+        if count > q2 { return tint.opacity(0.75) }
+        if count > q1 { return tint.opacity(0.52) }
+        return tint.opacity(0.3)
     }
 
-    private func label(for day: (date: Date, count: Int)) -> String {
-        let date = day.date.formatted(.dateTime.day().month(.abbreviated))
-        if day.count == 0 { return "\(date): nothing" }
-        return "\(date): \(day.count) \(day.count == 1 ? "dictation" : "dictations")"
+    /// A month's name over the first week that has its 1st in it — the week a
+    /// reader would look for it in. The leftmost column only gets one if the
+    /// next label is far enough away not to collide with it.
+    private func monthLabels(_ grid: Grid, step: CGFloat) -> some View {
+        let calendar = Calendar.current
+        var marks: [(week: Int, name: String)] = []
+        for (week, start) in grid.weekStarts.enumerated() {
+            let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
+            let month = calendar.component(.month, from: end)
+            let startsHere = calendar.component(.day, from: end) <= 7
+            if startsHere || week == 0 {
+                marks.append((week, calendar.shortMonthSymbols[month - 1]))
+            }
+        }
+        if marks.count > 1, marks[1].week - marks[0].week < 3, marks[0].week == 0 {
+            marks.removeFirst()
+        }
+        return ZStack(alignment: .topLeading) {
+            ForEach(marks, id: \.week) { mark in
+                Text(mark.name)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .offset(x: CGFloat(mark.week) * step)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// Monday, Wednesday and Friday only, whichever day the calendar's week
+    /// starts on: labelling every row crowds the column.
+    private func weekdayLabel(_ weekday: Int) -> String {
+        guard [2, 4, 6].contains(weekday) else { return "" }
+        return Calendar.current.shortWeekdaySymbols[weekday - 1]
+    }
+
+    private static func dateLabel(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+    }
+
+    private static func countLabel(date: Date, count: Int) -> String {
+        let date = dateLabel(date)
+        if count == 0 { return "\(date): nothing" }
+        return "\(date): \(count.formatted()) \(count == 1 ? "dictation" : "dictations")"
     }
 }
 
