@@ -15,9 +15,14 @@ import Foundation
 /// "buchstabiert", "épelé"…). Without either, "U-S-A" stays as dictated
 /// rather than becoming "Usa".
 ///
-/// Measured limit: German letter *names* said with pauses ("Be, U, Ce, Ha")
-/// come back from Parakeet mangled ("B Ur S H"), which no mapping can repair,
-/// so those aren't recognised. Crisply spoken letters are.
+/// Measured limit: German letter names ("Be, U, Ce, Ha") come back from
+/// Parakeet as single letters, often the wrong ones — E as A, F as S, G as
+/// J, I as A — and almost never as the names, so there's nothing for a
+/// mapping to catch (scratch/german-spelling-check: 9 German voices, both
+/// Parakeet models, whole words exact in about 9% of clips; a full
+/// letter-name mapping moved that by two clips and broke 37 others). Those
+/// wrong letters still parse, so a German-style spelling can replace the
+/// selection with the wrong word.
 ///
 /// Pure and dependency-free: it's compiled into the keyboard extension too,
 /// which is the only place on iOS that can see the selection.
