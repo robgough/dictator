@@ -121,22 +121,26 @@ final class TranscriptionService: ASREngine {
         // already-loaded pipeline at this point (ensureLoaded above).
         // A language hint saves Whisper its detection pass and pins the
         // decoder to the right token set — worth real accuracy on a short
-        // clip, where detection has the least evidence to work from. `.auto`
-        // leaves `language` nil, which is Whisper's own detect-then-decode
-        // behaviour and what every mode does by default.
-        var decodeOptions: DecodingOptions? = nil
+        // clip, where detection has the least evidence to work from.
+        //
+        // `.auto` must ask for detection explicitly. WhisperKit's default
+        // `DecodingOptions()` (what a nil `decodeOptions` means) prefills the
+        // decoder with English and leaves `detectLanguage` off, so "automatic"
+        // translated German into English and returned nothing for Arabic,
+        // Hebrew and Thai (scratch/multilingual-asr-check/whisper, FLEURS).
+        // Detection only runs on multilingual checkpoints; the `.en` models
+        // skip it inside WhisperKit.
         let promptTokens: [Int]? = {
             guard let prompt, !prompt.isEmpty else { return nil }
             guard let tokens = pipe.tokenizer?.encode(text: prompt), !tokens.isEmpty else { return nil }
             return tokens
         }()
-        if language.asrCode != nil || promptTokens != nil {
-            decodeOptions = DecodingOptions(
-                task: .transcribe,
-                language: language.asrCode,
-                promptTokens: promptTokens
-            )
-        }
+        let decodeOptions = DecodingOptions(
+            task: .transcribe,
+            language: language.asrCode,
+            detectLanguage: language.asrCode == nil,
+            promptTokens: promptTokens
+        )
 
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: decodeOptions)
         return results.map(\.text).joined(separator: " ")
