@@ -121,6 +121,12 @@ private struct OnboardingView: View {
     /// flip the toggle in System Settings, and we let them continue and
     /// come back to it rather than wedging the wizard).
     @State private var micStatus: AVAuthorizationStatus = MicPermission.status()
+    /// The Models step's state, here because the step view is rebuilt each
+    /// time it's shown: "Choose myself", and the languages the recommendation
+    /// was last applied for, so going Back and Continue again keeps a manual
+    /// pick and only re-applies when the languages changed.
+    @State private var modelsChoosing = ScreenshotMode.shot == "models-step" && ProcessInfo.processInfo.environment["DICTATOR_SCREENSHOT_MANUAL"] == "1"
+    @State private var modelsAppliedFor: String?
     private let pollTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -135,7 +141,7 @@ private struct OnboardingView: View {
                 case .welcome:     WelcomeStep()
                 case .permissions: PermissionsStep()
                 case .languages:   LanguagesStep()
-                case .models:      ModelsStep()
+                case .models:      ModelsStep(choosing: $modelsChoosing, appliedFor: $modelsAppliedFor)
                 case .ready:       ReadyStep()
                 }
             }
@@ -671,31 +677,43 @@ private struct LanguagesStep: View {
 private struct ModelsStep: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
-    @State private var choosing = false
+    @Binding var choosing: Bool
+    @Binding var appliedFor: String?
 
     var body: some View {
         Group {
             if choosing {
                 ManualModelsChoice(onRecommended: {
                     choosing = false
-                    applyRecommendation()
+                    applyRecommendation(force: true)
                 })
             } else {
-                RecommendedModels(onChoose: { choosing = true })
+                RecommendedModels(onChoose: { choosing = true },
+                                  onDownload: { applyRecommendation(force: true) })
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {
             manager.refreshCachedStates()
-            if !choosing { applyRecommendation() }
+            if !choosing { applyRecommendation(force: false) }
         }
     }
 
-    /// The settings follow what's on screen, downloads don't: those wait for
-    /// a click. Only during first-run setup — a re-run of onboarding on a
-    /// set-up Mac shouldn't move anyone's engine just by passing through.
-    private func applyRecommendation() {
-        guard !state.settings.hasCompletedOnboarding else { return }
+    private var languagesKey: String {
+        state.settings.dictationLanguages.map(\.rawValue).joined(separator: ",")
+            + "|" + (state.settings.effectivePrimaryDictationLanguage?.rawValue ?? "")
+    }
+
+    /// The settings follow what's on screen; downloads wait for a click. On
+    /// arrival that's first-run setup only, and only when the languages
+    /// changed since last time, so a re-run of onboarding on a set-up Mac
+    /// doesn't move anyone's engine just by passing through. Clicking
+    /// "Download recommended" or "Use recommended" applies it regardless.
+    private func applyRecommendation(force: Bool) {
+        if !force {
+            guard !state.settings.hasCompletedOnboarding, appliedFor != languagesKey else { return }
+        }
+        appliedFor = languagesKey
         let rec = SetupApply.recommendation(for: state.settings)
         SetupApply.apply(rec.speech, to: &state.settings)
         SetupApply.apply(rec.formatting, to: &state.settings)
@@ -707,6 +725,7 @@ private struct RecommendedModels: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
     let onChoose: () -> Void
+    let onDownload: () -> Void
 
     /// What a click would start: not on disk and not already coming.
     private func idle(_ s: ModelDownloadState) -> Bool { !SetupApply.isReady(s) && SetupApply.progress(s) == nil }
@@ -767,6 +786,7 @@ private struct RecommendedModels: View {
             HStack(spacing: 12) {
                 if remainingMB > 0 {
                     Button("Download recommended · \(SetupApply.sizeLabel(remainingMB))") {
+                        onDownload()
                         if idle(speechState) { SetupApply.download(rec.speech, manager) }
                         if idle(formattingState) { SetupApply.download(rec.formatting, manager) }
                     }
@@ -911,7 +931,10 @@ private struct LLMSection: View {
 
     var body: some View {
         @Bindable var s = state
-        let recommendation = ModelCatalog.recommendedLLMEngine
+        // The same pick the recommended screen showed, so "Choose myself"
+        // doesn't badge a different model.
+        let setup = SetupApply.recommendation(for: s.settings).formatting
+        let recommendedMLX: String? = { if case .mlx(let id) = setup { return id }; return nil }()
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -927,7 +950,9 @@ private struct LLMSection: View {
                         // with the RAM-tier MLX pick so the download card has
                         // something to show.
                         if newValue == .mlx, ModelCatalog.llm(id: s.settings.llmModelID) == nil {
-                            s.settings.llmModelID = ModelCatalog.recommendedLLMID
+                            s.settings.llmModelID = recommendedMLX
+                                ?? SetupRecommendation.languageKeepingPick(tierPick: ModelCatalog.recommendedLLMID)
+                                ?? ModelCatalog.recommendedLLMID
                         }
                         state.save()
                     }
@@ -943,7 +968,7 @@ private struct LLMSection: View {
 
             switch s.settings.llmEngine {
             case .apple:
-                OnboardingAppleFoundationCard(isRecommended: recommendation.engine == .apple)
+                OnboardingAppleFoundationCard(isRecommended: setup == .apple)
             case .mlx:
                 // Inline model picker so the user can pick something other than
                 // the recommended default without finishing the wizard, going
@@ -982,7 +1007,7 @@ private struct LLMSection: View {
                 .pickerStyle(.menu)
 
                 if let llm = ModelCatalog.llm(id: s.settings.llmModelID) {
-                    let isRecommended = recommendation.engine == .mlx && recommendation.mlxModelID == llm.id
+                    let isRecommended = recommendedMLX == llm.id
                     ModelDownloadCard(
                         title: llm.displayName,
                         subtitle: isRecommended

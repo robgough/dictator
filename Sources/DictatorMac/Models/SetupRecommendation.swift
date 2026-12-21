@@ -143,6 +143,70 @@ struct SetupRecommendation: Equatable, Sendable {
                                    formatting: formatting, formattingReason: formattingReason)
     }
 
+    // MARK: - What's wrong with a current setup
+
+    /// Why someone's current speech model is a problem for their languages,
+    /// worded against that model, or nil when it isn't. Settings shows a row
+    /// only for these: a setup that merely differs from our pick (Parakeet v3
+    /// rather than Ultra, Whisper Turbo for German) isn't wrong, and nagging
+    /// about it is policing, not guidance.
+    static func speechIssue(current: Speech, languages: [DictationLanguage]) -> String? {
+        let languages = languages.filter { $0 != .auto }
+        let nonEnglish = languages.filter { $0 != .english }
+        switch current {
+        case .parakeet(let id):
+            if !nonEnglish.isEmpty, (ModelCatalog.parakeet(id: id)?.languageCount ?? 25) <= 1 {
+                return "\(ModelCatalog.parakeet(id: id)?.displayName ?? "This model") hears English only."
+            }
+            let unheard = languages.filter { $0.supportTier(on: .parakeet) == nil }
+            if !unheard.isEmpty { return "Parakeet can’t hear \(list(unheard.map(\.localizedName)))." }
+            let worse = languages.filter { whisperBetterOnParakeetLanguages.contains($0) }
+            if !worse.isEmpty {
+                return "Parakeet makes more than twice Whisper Turbo’s mistakes in \(list(worse.map(\.localizedName)))."
+            }
+            return nil
+        case .whisper(let id):
+            if !nonEnglish.isEmpty, (ModelCatalog.whisper(id: id)?.languageCount ?? 1) <= 1 {
+                return "\(ModelCatalog.whisper(id: id)?.displayName ?? "This model") hears English only."
+            }
+            return nil
+        }
+    }
+
+    /// The same for formatting. Only measured failures: Apple's model or one
+    /// without `keepsLanguage` for a non-English language, or a model too big
+    /// for this Mac alongside its speech model. No formatting is always a
+    /// deliberate choice, never an issue.
+    static func formattingIssue(current: Formatting, speech: Speech,
+                                languages: [DictationLanguage], memoryTier: SystemMemory.Tier,
+                                memoryLabel: String) -> String? {
+        let nonEnglish = languages.filter { $0 != .auto && $0 != .english }
+        switch current {
+        case .none:
+            return nil
+        case .apple:
+            guard !nonEnglish.isEmpty else { return nil }
+            if let measured = nonEnglish.first(where: { appleTranslationMeasured.contains($0) }) {
+                return "Apple’s built-in model switched about 1 in 4 short \(measured.localizedName) dictations to English in our tests."
+            }
+            return "Apple’s built-in model switched some short dictations to English in our tests."
+        case .mlx(let id):
+            guard let model = ModelCatalog.llm(id: id) else { return nil }
+            let speechRAM: Int = switch speech {
+            case .parakeet(let sid): ModelCatalog.parakeet(id: sid)?.approxRAMMB ?? 750
+            case .whisper(let wid): ModelCatalog.whisper(id: wid)?.approxRAMMB ?? 2000
+            }
+            if SystemMemory.fit(transcriptionRAM: speechRAM, llmRAM: model.approxRAMMB, tier: memoryTier) == .tooLarge {
+                return "\(model.displayName) is too big for \(memoryLabel) alongside speech."
+            }
+            guard !nonEnglish.isEmpty, !model.keepsLanguage else { return nil }
+            if id == "mlx-community/Qwen3.5-2B-4bit" {
+                return "\(model.displayName) switched some non-English dictations to English in our tests."
+            }
+            return "\(model.displayName) hasn’t been tested outside English."
+        }
+    }
+
     /// The languages Apple's translation rate was measured on.
     static let appleTranslationMeasured: Set<DictationLanguage> = [.german, .french, .spanish, .italian, .portuguese]
 

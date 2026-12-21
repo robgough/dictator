@@ -163,59 +163,142 @@ enum SetupApply {
     }
 }
 
+// MARK: - Pending switches
+
+/// A Switch clicked while its model was still to download. Held here rather
+/// than in the view so leaving the pane, or closing Settings, during a 6 GB
+/// download still flips the setting once the model is ready. Cancelling or a
+/// failed download drops it.
+@MainActor @Observable
+final class SetupSwitcher {
+    static let shared = SetupSwitcher()
+
+    private(set) var pendingSpeech: SetupRecommendation.Speech?
+    private(set) var pendingFormatting: SetupRecommendation.Formatting?
+    @ObservationIgnored private var watcher: Task<Void, Never>?
+
+    func switchSpeech(_ s: SetupRecommendation.Speech, state: AppState) {
+        let manager = ModelManager.shared
+        if SetupApply.isReady(SetupApply.state(s, manager)) {
+            SetupApply.apply(s, to: &state.settings); state.save(); return
+        }
+        pendingSpeech = s
+        SetupApply.download(s, manager)
+        watch(state)
+    }
+
+    func switchFormatting(_ f: SetupRecommendation.Formatting, state: AppState) {
+        let manager = ModelManager.shared
+        if SetupApply.isReady(SetupApply.state(f, manager)) {
+            SetupApply.apply(f, to: &state.settings); state.save(); return
+        }
+        pendingFormatting = f
+        SetupApply.download(f, manager)
+        watch(state)
+    }
+
+    func cancelSpeech() {
+        if let s = pendingSpeech { SetupApply.cancel(s, ModelManager.shared) }
+        pendingSpeech = nil
+    }
+
+    func cancelFormatting() {
+        if let f = pendingFormatting { SetupApply.cancel(f, ModelManager.shared) }
+        pendingFormatting = nil
+    }
+
+    /// Polls rather than observes: there's no view to hang `onChange` on
+    /// once the pane is gone, and a download state changes a few times a
+    /// second at most.
+    private func watch(_ state: AppState) {
+        guard watcher == nil else { return }
+        watcher = Task { [weak self] in
+            while let self, self.pendingSpeech != nil || self.pendingFormatting != nil {
+                let manager = ModelManager.shared
+                if let s = self.pendingSpeech {
+                    let st = SetupApply.state(s, manager)
+                    if st == .ready {
+                        SetupApply.apply(s, to: &state.settings); state.save(); self.pendingSpeech = nil
+                    } else if Self.stopped(st) { self.pendingSpeech = nil }
+                }
+                if let f = self.pendingFormatting {
+                    let st = SetupApply.state(f, manager)
+                    if st == .ready {
+                        SetupApply.apply(f, to: &state.settings); state.save(); self.pendingFormatting = nil
+                    } else if Self.stopped(st) { self.pendingFormatting = nil }
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            self?.watcher = nil
+        }
+    }
+
+    /// Failed, or cancelled from elsewhere (the model list's own button).
+    private static func stopped(_ st: ModelDownloadState) -> Bool {
+        switch st {
+        case .failed, .notDownloaded, .partial: true
+        default: false
+        }
+    }
+}
+
 // MARK: - Settings → Models card
 
-/// "Recommended for this Mac": one row per thing that differs from what we'd
-/// pick for the user's languages and memory, each with what it changes and
-/// what it costs. Nothing downloads until Switch is clicked, and the setting
-/// flips only once the model is ready, so dictation never waits on a
+/// "Recommended for this Mac": one row per thing that's actually wrong for
+/// the user's languages or memory (`SetupRecommendation.speechIssue` /
+/// `formattingIssue`), worded against what they have now, with the fix and
+/// what it costs. A setup that merely differs from our pick gets no row.
+/// Nothing downloads until Switch is clicked, and the setting flips only
+/// once the model is ready (`SetupSwitcher`), so dictation never waits on a
 /// download it didn't ask for. "Keep mine" hides it until the
 /// recommendation itself changes.
 struct SetupRecommendationSection: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
-    /// Rows the user clicked Switch on whose model is still downloading.
-    @State private var pendingSpeech = false
-    @State private var pendingFormatting = false
-
-    private var rec: SetupRecommendation { SetupApply.recommendation(for: state.settings) }
-
-    private var speechDiffers: Bool {
-        guard let current = SetupApply.current(state.settings) else { return false } // Cohere: a Debug choice
-        return current != rec.speech
-    }
-
-    private var formattingDiffers: Bool { SetupApply.current(state.settings) != rec.formatting }
+    @State private var switcher = SetupSwitcher.shared
 
     var body: some View {
-        let rec = rec
-        let differs = speechDiffers || formattingDiffers
-        if differs, state.settings.dismissedSetupRecommendation != rec.signature {
+        let settings = state.settings
+        let rec = SetupApply.recommendation(for: settings)
+        let currentSpeech: SetupRecommendation.Speech? = SetupApply.current(settings)   // nil on Cohere, a Debug choice
+        let currentFormatting: SetupRecommendation.Formatting = SetupApply.current(settings)
+        let speechIssue = currentSpeech.flatMap { cur in
+            cur == rec.speech ? nil : SetupRecommendation.speechIssue(current: cur, languages: settings.dictationLanguages)
+        }
+        let formattingIssue: String? = currentFormatting == rec.formatting ? nil
+            : SetupRecommendation.formattingIssue(current: currentFormatting,
+                                                  speech: currentSpeech ?? rec.speech,
+                                                  languages: settings.dictationLanguages,
+                                                  memoryTier: SystemMemory.tier,
+                                                  memoryLabel: SystemMemory.totalGBLabel)
+        if speechIssue != nil || formattingIssue != nil, settings.dismissedSetupRecommendation != rec.signature {
             Section {
-                if speechDiffers {
+                if let speechIssue, let currentSpeech {
+                    let st = SetupApply.state(rec.speech, manager)
                     row(title: "Speech",
-                        from: SetupApply.current(state.settings).map(SetupApply.name) ?? "",
+                        from: SetupApply.name(currentSpeech),
                         to: SetupApply.name(rec.speech),
-                        reason: rec.speechReason,
-                        cost: cost(download: SetupApply.isReady(SetupApply.state(rec.speech, manager)) ? 0 : SetupApply.sizeMB(rec.speech),
+                        reason: speechIssue,
+                        cost: cost(download: SetupApply.isReady(st) ? 0 : SetupApply.sizeMB(rec.speech),
                                    ram: SetupApply.ramMB(rec.speech),
                                    extra: SetupApply.tradeOff(rec.speech)),
-                        downloadState: SetupApply.state(rec.speech, manager),
-                        pending: pendingSpeech,
-                        onSwitch: { switchSpeech(rec.speech) },
-                        onCancel: { pendingSpeech = false; SetupApply.cancel(rec.speech, manager) })
+                        downloadState: st,
+                        pending: switcher.pendingSpeech == rec.speech,
+                        onSwitch: { switcher.switchSpeech(rec.speech, state: state) },
+                        onCancel: { switcher.cancelSpeech() })
                 }
-                if formattingDiffers {
+                if let formattingIssue {
+                    let st = SetupApply.state(rec.formatting, manager)
                     row(title: "Formatting",
-                        from: SetupApply.name(SetupApply.current(state.settings)),
+                        from: SetupApply.name(currentFormatting),
                         to: SetupApply.name(rec.formatting),
-                        reason: rec.formattingReason,
-                        cost: cost(download: SetupApply.isReady(SetupApply.state(rec.formatting, manager)) ? 0 : SetupApply.sizeMB(rec.formatting),
+                        reason: formattingIssue,
+                        cost: cost(download: SetupApply.isReady(st) ? 0 : SetupApply.sizeMB(rec.formatting),
                                    ram: SetupApply.ramMB(rec.formatting), extra: nil),
-                        downloadState: SetupApply.state(rec.formatting, manager),
-                        pending: pendingFormatting,
-                        onSwitch: { switchFormatting(rec.formatting) },
-                        onCancel: { pendingFormatting = false; SetupApply.cancel(rec.formatting, manager) })
+                        downloadState: st,
+                        pending: switcher.pendingFormatting == rec.formatting,
+                        onSwitch: { switcher.switchFormatting(rec.formatting, state: state) },
+                        onCancel: { switcher.cancelFormatting() })
                 }
                 HStack {
                     Spacer()
@@ -224,21 +307,15 @@ struct SetupRecommendationSection: View {
                         state.save()
                     }
                     .help("Hides this until your languages or the recommendation change.")
-                    if speechDiffers && formattingDiffers {
+                    if speechIssue != nil && formattingIssue != nil {
                         Button("Make both changes") {
-                            switchSpeech(rec.speech)
-                            switchFormatting(rec.formatting)
+                            switcher.switchSpeech(rec.speech, state: state)
+                            switcher.switchFormatting(rec.formatting, state: state)
                         }
                     }
                 }
             } header: {
-                Text(SetupApply.languagesTitle(state.settings).map { "Recommended for \($0) on this Mac" } ?? "Recommended for this Mac")
-            }
-            .onChange(of: SetupApply.state(rec.speech, manager)) { _, new in
-                if pendingSpeech, new == .ready { finishSpeech(rec.speech) }
-            }
-            .onChange(of: SetupApply.state(rec.formatting, manager)) { _, new in
-                if pendingFormatting, new == .ready { finishFormatting(rec.formatting) }
+                Text(SetupApply.languagesTitle(settings).map { "Recommended for \($0) on this Mac" } ?? "Recommended for this Mac")
             }
         }
     }
@@ -267,9 +344,9 @@ struct SetupRecommendationSection: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 8)
-            if pending, let p = SetupApply.progress(downloadState) {
+            if pending {
                 HStack(spacing: 6) {
-                    ProgressView(value: p).frame(width: 70)
+                    ProgressView(value: SetupApply.progress(downloadState) ?? 0).frame(width: 70)
                     Button("Cancel", action: onCancel).controlSize(.small)
                 }
             } else {
@@ -278,29 +355,5 @@ struct SetupRecommendationSection: View {
             }
         }
         .padding(.vertical, 2)
-    }
-
-    private func switchSpeech(_ s: SetupRecommendation.Speech) {
-        if SetupApply.isReady(SetupApply.state(s, manager)) { finishSpeech(s); return }
-        pendingSpeech = true
-        SetupApply.download(s, manager)
-    }
-
-    private func switchFormatting(_ f: SetupRecommendation.Formatting) {
-        if SetupApply.isReady(SetupApply.state(f, manager)) { finishFormatting(f); return }
-        pendingFormatting = true
-        SetupApply.download(f, manager)
-    }
-
-    private func finishSpeech(_ s: SetupRecommendation.Speech) {
-        pendingSpeech = false
-        SetupApply.apply(s, to: &state.settings)
-        state.save()
-    }
-
-    private func finishFormatting(_ f: SetupRecommendation.Formatting) {
-        pendingFormatting = false
-        SetupApply.apply(f, to: &state.settings)
-        state.save()
     }
 }
