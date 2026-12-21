@@ -111,3 +111,37 @@ NL column is meaningless for sl_si (NLLanguageRecognizer has no Slovenian: 50/50
 | canary:lang | 362 | 4150 | 3 | 3179 | 6070 |
 | parakeet-ultra:en | 100 | 1353 | 135 | 92 | 164 |
 | parakeet-v3:en | 100 | 1353 | 133 | 88 | 155 |
+
+## Whisper Turbo (added 2026-12-21)
+
+WER %, 50 clips per language (Automatic as shipped: 15). "Detect" is the fix in
+88d9965; before it, Automatic prefilled English. CER for zh, ja, ko, th.
+
+| lang | Parakeet Ultra | Whisper, language set | Whisper, detect | Whisper, Automatic before 88d9965 |
+|---|---|---|---|---|
+| en | 4.7 | 4.7 | 4.7 | 4.7 |
+| de | 3.4 | 4.2 | 4.2 | 101 |
+| fr | 4.9 | 6.8 | 7.3 | 79 |
+| nb | 63.9 | 12.3 | 10.4 | 87 |
+| ca | 70.3 | 6.2 | 7.1 | 78 |
+| el | 32.2 | 13.0 | 12.7 | 99 |
+| sl | 19.7 | 24.0 | 24.6 | 101 |
+| da | 15.7 | 17.3 | 14.6 | 99 |
+| sv | 13.9 | 12.5 | 10.1 | 76 |
+| hu | 12.8 | 15.3 | 15.4 | 93 |
+| tr | — | 6.8 | 6.5 | 56 |
+| ar | — | 17.3 (CER 9.6) | 17.0 | 106 |
+| he | — | 37.2 (CER 20.3) | 37.6 | 100 |
+| hi | — | 36.2 (CER 25.7) | 48.4 | 87 |
+| id | — | 8.5 | 8.5 | 97 |
+| ms | — | 8.1 | 7.1 | 94 |
+| vi | — | 10.8 | 9.9 | 97 |
+| zh (CER) | — | 14.1 | 17.1 | 188 |
+| ja (CER) | — | 9.3 | 9.0 | 77 |
+| ko (CER) | — | 6.6 | 6.9 | 122 |
+| th (CER) | — | 16.1 | 16.3 | 100 |
+
+Whisper invents a closing word on 20 of 50 Chinese and Japanese clips
+("谢谢", "はい"); without it zh is 10.8 and ja 4.1. Turbo is 10–15× slower
+than Parakeet Ultra (~0.75 s per 11 s European clip, ~1.1 s non-European,
+4–11 s for Hindi). Bench: scratch/multilingual-asr-check/whisper.

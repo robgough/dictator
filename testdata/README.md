@@ -13,6 +13,9 @@ described in CLAUDE.md's "What's in scratch/" section.
 
 50 utterances per language from the Google FLEURS test split, in the 23
 dictation languages (English plus the 22 with spoken-punctuation tables).
+Plus 11 languages only Whisper offers (tr, ar, he, hi, ja, ko, zh, vi, th, id,
+ms), all from google/fleurs at the pinned revision, scored by CER for zh, ja,
+ko and th.
 Read speech, about 12 s per clip. Licence: CC BY 4.0, Google
 (https://huggingface.co/datasets/google/fleurs); 21 of the languages come
 from FluidInference/fleurs, a per-file re-host of the same test split, and

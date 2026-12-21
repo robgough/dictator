@@ -5,6 +5,10 @@ import csv, hashlib, io, json, os, sys, urllib.request
 DATA, OUT = os.path.abspath(sys.argv[1]), sys.argv[2]
 FLUID = ("FluidInference/fleurs", "8944693da251acbaf2f9686bddc4fedce8bd2edd")
 GOOGLE = ("google/fleurs", "70bb2e84b976b7e960aa89f1c648e09c59f894dd")
+# Languages not in FluidInference/fleurs: Norwegian and Catalan, plus (Dec 2026) the Whisper-only
+# dictation languages. Keep in step with fetch_data.py's GOOGLE list.
+GOOGLE_CODES = {"nb_no", "ca_es", "tr_tr", "ar_eg", "he_il", "hi_in", "ja_jp", "ko_kr", "cmn_hans_cn",
+                "vi_vn", "th_th", "id_id", "ms_my"}
 
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "asr-bench"}), timeout=120) as r:
@@ -23,7 +27,7 @@ for code in sorted(os.listdir(DATA)):
             i, _, t = line.rstrip("\n").partition(" "); refs[i] = t
     wavs = sorted(f[:-4] for f in os.listdir(d) if f.endswith(".wav"))
     utts = []
-    if code in ("nb_no", "ca_es"):
+    if code in GOOGLE_CODES:
         repo, rev = GOOGLE
         tsv = get(f"https://huggingface.co/datasets/{repo}/resolve/{rev}/data/{code}/test.tsv").decode("utf-8")
         by_id = {}
@@ -52,6 +56,7 @@ json.dump({
                    "'transcription' is FLEURS' normalised reference (what WER is scored against); "
                    "'raw_transcription' keeps case and punctuation. 21 languages come from FluidInference/fleurs "
                    "(per-file re-host of the FLEURS test split, the set FluidAudio's fleurs-benchmark uses); "
-                   "nb_no and ca_es come from google/fleurs test tarballs. es is es_419, pt is pt_br.",
+                   "nb_no, ca_es and the Whisper-only languages (tr_tr ar_eg he_il hi_in ja_jp ko_kr cmn_hans_cn vi_vn th_th "
+                   "id_id ms_my) come from google/fleurs test tarballs. es is es_419, pt is pt_br, zh is cmn_hans_cn.",
     "license": "CC-BY-4.0 (Google FLEURS, https://huggingface.co/datasets/google/fleurs)",
     "languages": langs}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
