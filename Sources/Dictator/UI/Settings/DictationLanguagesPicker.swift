@@ -76,13 +76,13 @@ extension DictatorSettings {
 struct DictationLanguageGrid: View {
     @Environment(AppState.self) private var state
 
-    /// Onboarding moves an English-only Parakeet pick to the default
-    /// multilingual one when the answer isn't just English: the next step
-    /// downloads it.
-    var followsWithModel = false
+    /// Onboarding offers every language some Mac engine hears, before a
+    /// speech model is chosen; the Models step after it then recommends the
+    /// engine for them. Settings offers what the current model hears.
+    var familyOverride: SpeechModelFamily? = nil
 
     private var selected: [DictationLanguage] { state.settings.dictationLanguages }
-    private var family: SpeechModelFamily { state.settings.speechModelFamily }
+    private var family: SpeechModelFamily { familyOverride ?? state.settings.speechModelFamily }
 
     var body: some View {
         let sections = DictationLanguage.pickerSections(for: family, selected: selected)
@@ -108,10 +108,6 @@ struct DictationLanguageGrid: View {
         let primary = state.settings.primaryDictationLanguage
         if primary == nil || !languages.contains(primary!) {
             state.settings.primaryDictationLanguage = languages.first
-        }
-        if followsWithModel, languages != [.english],
-           state.settings.parakeetModelID == "parakeet-tdt-0.6b-v2" {
-            state.settings.parakeetModelID = ModelCatalog.defaultParakeet.id
         }
         state.save()
     }

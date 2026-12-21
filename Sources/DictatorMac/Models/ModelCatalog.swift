@@ -188,8 +188,8 @@ enum ModelCatalog {
         // transcribes verbatim. The default for new installs; existing ones
         // keep whatever `parakeetModelID` they saved. The id is FluidAudio's
         // folder name, as for v3.
-        .init(id: "parakeet-ultra", displayName: "Parakeet Ultra", approxSizeMB: 615, approxRAMMB: 750, note: "Recommended. A more accurate retrain of v3 — same 25 languages and speed.", languageCount: 25),
-        .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT v3", approxSizeMB: 475, approxRAMMB: 700, note: "Multilingual — 25 European languages. ~60–70× realtime on Apple Silicon.", languageCount: 25),
+        .init(id: "parakeet-ultra", displayName: "Parakeet Ultra", approxSizeMB: 615, approxRAMMB: 750, note: "A more accurate retrain of v3, in the same languages and at the same speed.", languageCount: 25),
+        .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT v3", approxSizeMB: 475, approxRAMMB: 700, note: "Multilingual. ~60–70× realtime on Apple Silicon.", languageCount: 25),
         .init(id: "parakeet-tdt-0.6b-v2", displayName: "Parakeet TDT v2", approxSizeMB: 475, approxRAMMB: 700, note: "English-only, slightly better English WER than v3."),
     ]
 

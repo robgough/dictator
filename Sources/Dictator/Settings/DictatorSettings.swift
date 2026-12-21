@@ -314,6 +314,11 @@ struct DictatorSettings: Codable, Equatable {
     /// monitor), so it shouldn't follow the user to their other Macs.
     var hudStyle: HUDStyle = .island
 
+    /// The recommendation the user said "Keep mine" to in Settings → Models
+    /// (`SetupRecommendation.signature`). The card stays hidden until the
+    /// recommendation itself changes. Per-Mac: it depends on this Mac's memory.
+    var dismissedSetupRecommendation: String? = nil
+
     /// Which set of audio cues plays (see `SoundTheme` in SoundSynth.swift).
     /// Synced — a taste preference, not hardware-dependent.
     var soundTheme: SoundTheme = .soft
@@ -572,6 +577,7 @@ struct DictatorSettings: Codable, Equatable {
         self.scratchpadEnabled = try c.decodeIfPresent(Bool.self, forKey: .scratchpadEnabled) ?? d.scratchpadEnabled
         self.scratchpadWidth = try c.decodeIfPresent(ScratchpadWidth.self, forKey: .scratchpadWidth) ?? d.scratchpadWidth
         self.hudStyle = try c.decodeIfPresent(HUDStyle.self, forKey: .hudStyle) ?? d.hudStyle
+        self.dismissedSetupRecommendation = try c.decodeIfPresent(String.self, forKey: .dismissedSetupRecommendation) ?? d.dismissedSetupRecommendation
         self.webSearchBackend = try c.decodeIfPresent(SearchBackend.self, forKey: .webSearchBackend) ?? d.webSearchBackend
         self.chatPlanningEnabled = try c.decodeIfPresent(Bool.self, forKey: .chatPlanningEnabled) ?? d.chatPlanningEnabled
         self.soundTheme = try c.decodeIfPresent(SoundTheme.self, forKey: .soundTheme) ?? d.soundTheme
@@ -1568,6 +1574,7 @@ struct DictatorSettings: Codable, Equatable {
         case scratchpadEnabled
         case scratchpadWidth
         case hudStyle
+        case dismissedSetupRecommendation
         case webSearchBackend
         case chatPlanningEnabled
         case soundTheme
@@ -1680,6 +1687,7 @@ struct DictatorSettings: Codable, Equatable {
         "syncedDirectoryPath",
         "hasCompletedOnboarding",
         "hudStyle",
+        "dismissedSetupRecommendation",
         "webSearchBackend",
         "trimSilenceEnabled",
     ]

@@ -81,6 +81,14 @@ final class OnboardingController: NSObject, NSWindowDelegate {
 // MARK: - Root view
 
 private enum OnboardingStep: Int, CaseIterable {
+    static var screenshotStart: OnboardingStep {
+        switch ScreenshotMode.shot {
+        case "languages": return .languages
+        case "models-step": return .models
+        default: return .welcome
+        }
+    }
+
     case welcome
     case permissions
     case languages
@@ -102,8 +110,8 @@ private struct OnboardingView: View {
     let onComplete: () -> Void
     let onSkip: () -> Void
 
-    // The `languages` screenshot opens straight on its step.
-    @State private var step: OnboardingStep = ScreenshotMode.shot == "languages" ? .languages : .welcome
+    // The `languages` and `models-step` screenshots open straight on their step.
+    @State private var step: OnboardingStep = OnboardingStep.screenshotStart
     /// Mirrors `MicPermission.status()` so we can gate the Continue button
     /// without forcing every step view to bubble the same value back up.
     /// Mic access is the one non-negotiable permission — without it the
@@ -326,8 +334,7 @@ private struct WelcomeStep: View {
 
 /// Tells the user up-front what we've detected and what that means for the
 /// defaults they're about to see. Honest about the trade-off so the
-/// recommendation on the Models step (No LLM on lean Macs, smaller LLM on
-/// 16 GB, full 3B on 24 GB+) doesn't read as arbitrary.
+/// recommendation on the Models step doesn't read as arbitrary.
 private struct MachineRAMNote: View {
     var body: some View {
         HStack(spacing: 8) {
@@ -347,17 +354,15 @@ private struct MachineRAMNote: View {
         )
     }
 
+    /// Names no model: which one fits depends on the languages chosen two
+    /// steps later (`SetupRecommendation`).
     private var message: String {
         let total = SystemMemory.totalGBLabel
         switch SystemMemory.tier {
         case .lean:
-            return "Detected \(total) of RAM — we'll keep things lean and skip the LLM by default. Dictator still works great; you'll get plain transcripts that just paste through."
-        case .balanced:
-            return "Detected \(total) of RAM — we'll default to a small LLM (Qwen 3.5 2B) that fits comfortably alongside the transcription model."
-        case .generous:
-            return "Detected \(total) of RAM — comfortable for the full setup, including the recommended Qwen 3.5 4B for formatting."
-        case .ample:
-            return "Detected \(total) of RAM — enough for Qwen 3.5 9B, which formats best and can also read your screen to get names right."
+            return "Detected \(total) of memory, so we’ll suggest a light setup once you’ve picked your languages."
+        case .balanced, .generous, .ample:
+            return "Detected \(total) of memory. Once you’ve picked your languages, we’ll suggest models that fit."
         }
     }
 
@@ -642,15 +647,15 @@ private struct PermissionCard<Trailing: View>: View {
 // MARK: - Step 3: Models
 
 /// Which languages the user dictates in, before the model step that
-/// downloads for them. The grid moves an English-only Parakeet pick to the
-/// multilingual default when the answer is anything but English.
+/// recommends models for them. It offers every language a Mac engine hears
+/// (Whisper Turbo's list), since no speech model is chosen yet.
 private struct LanguagesStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Which languages do you dictate in?")
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
             ScrollView {
-                DictationLanguageGrid(followsWithModel: true)
+                DictationLanguageGrid(familyOverride: .whisperMultilingual)
                     .padding(.bottom, 8)
             }
             .scrollIndicators(.automatic)
@@ -660,85 +665,244 @@ private struct LanguagesStep: View {
     }
 }
 
+/// The recommended speech and formatting models for the languages just
+/// chosen and this Mac's memory (`SetupRecommendation`), each with its
+/// reason; "Choose myself" swaps in the manual pickers.
 private struct ModelsStep: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
+    @State private var choosing = false
 
-    /// The Parakeet variant the user currently has selected. Defaults to v3
-    /// (multilingual) until they pick otherwise. Whisper power users can swap
-    /// engines entirely in Settings → Models after onboarding.
-    private var transcriptionModel: ParakeetModel {
-        ModelCatalog.parakeet(id: state.settings.parakeetModelID) ?? ModelCatalog.defaultParakeet
+    var body: some View {
+        Group {
+            if choosing {
+                ManualModelsChoice(onRecommended: {
+                    choosing = false
+                    applyRecommendation()
+                })
+            } else {
+                RecommendedModels(onChoose: { choosing = true })
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            manager.refreshCachedStates()
+            if !choosing { applyRecommendation() }
+        }
+    }
+
+    /// The settings follow what's on screen, downloads don't: those wait for
+    /// a click. Only during first-run setup — a re-run of onboarding on a
+    /// set-up Mac shouldn't move anyone's engine just by passing through.
+    private func applyRecommendation() {
+        guard !state.settings.hasCompletedOnboarding else { return }
+        let rec = SetupApply.recommendation(for: state.settings)
+        SetupApply.apply(rec.speech, to: &state.settings)
+        SetupApply.apply(rec.formatting, to: &state.settings)
+        state.save()
+    }
+}
+
+private struct RecommendedModels: View {
+    @Environment(AppState.self) private var state
+    @State private var manager = ModelManager.shared
+    let onChoose: () -> Void
+
+    /// What a click would start: not on disk and not already coming.
+    private func idle(_ s: ModelDownloadState) -> Bool { !SetupApply.isReady(s) && SetupApply.progress(s) == nil }
+
+    var body: some View {
+        let rec = SetupApply.recommendation(for: state.settings)
+        let speechState = SetupApply.state(rec.speech, manager)
+        let formattingState = SetupApply.state(rec.formatting, manager)
+        let remainingMB = (idle(speechState) ? SetupApply.sizeMB(rec.speech) : 0)
+            + (idle(formattingState) ? SetupApply.sizeMB(rec.formatting) : 0)
+        let examples = SetupRecommendation.punctuationExamples(for: state.settings.dictationLanguages,
+                                                               primary: state.settings.effectivePrimaryDictationLanguage)
+
+        VStack(alignment: .leading, spacing: 12) {
+            Text(SetupApply.languagesTitle(state.settings).map { "Recommended for \($0)" } ?? "Recommended for this Mac")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+            ModelDownloadCard(
+                title: SetupApply.name(rec.speech),
+                subtitle: [rec.speechReason, SetupApply.tradeOff(rec.speech).map { $0 + "." }]
+                    .compactMap { $0 }.joined(separator: " "),
+                sizeMB: SetupApply.sizeMB(rec.speech),
+                ramMB: SetupApply.ramMB(rec.speech),
+                state: speechState,
+                primaryLabel: "Speech",
+                primaryStyle: .required,
+                onDownload: { SetupApply.download(rec.speech, manager) },
+                onCancel: { SetupApply.cancel(rec.speech, manager) }
+            )
+
+            switch rec.formatting {
+            case .mlx:
+                ModelDownloadCard(
+                    title: SetupApply.name(rec.formatting),
+                    subtitle: rec.formattingReason,
+                    sizeMB: SetupApply.sizeMB(rec.formatting),
+                    ramMB: SetupApply.ramMB(rec.formatting),
+                    state: formattingState,
+                    primaryLabel: "Formatting",
+                    primaryStyle: .optional,
+                    onDownload: { SetupApply.download(rec.formatting, manager) },
+                    onCancel: { SetupApply.cancel(rec.formatting, manager) }
+                )
+            case .apple:
+                RecommendationNoteCard(icon: "apple.logo", title: SetupApply.name(rec.formatting),
+                                       label: "Formatting", detail: rec.formattingReason)
+            case .none:
+                RecommendationNoteCard(icon: "text.alignleft", title: "Plain transcripts",
+                                       label: "Formatting", detail: rec.formattingReason)
+            }
+
+            if !examples.isEmpty {
+                Text("Say " + examples.map { "“\($0)”" }.joined(separator: ", ") + "… for punctuation.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 12) {
+                if remainingMB > 0 {
+                    Button("Download recommended · \(SetupApply.sizeLabel(remainingMB))") {
+                        if idle(speechState) { SetupApply.download(rec.speech, manager) }
+                        if idle(formattingState) { SetupApply.download(rec.formatting, manager) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.brandBlue)
+                }
+                Button("Choose myself", action: onChoose)
+                    .buttonStyle(.borderless)
+            }
+
+            Spacer(minLength: 0)
+
+            Text("Downloads continue in the background, so you can move on. The first dictation waits for the speech model.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A recommendation with nothing to download (Apple's model, or none).
+private struct RecommendationNoteCard: View {
+    let icon: String
+    let title: String
+    let label: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.14))
+                    .frame(width: 38, height: 38)
+                Image(systemName: icon)
+                    .foregroundStyle(Color.accentColor)
+                    .font(.system(size: 17, weight: .semibold))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(title).font(.system(size: 14, weight: .semibold))
+                    Text(label)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                }
+                Text(detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(0.08)))
+    }
+}
+
+/// The manual pickers: any Parakeet model or Whisper Turbo for speech, and
+/// the formatting engine and model.
+private struct ManualModelsChoice: View {
+    @Environment(AppState.self) private var state
+    @State private var manager = ModelManager.shared
+    let onRecommended: () -> Void
+
+    private var speech: SetupRecommendation.Speech {
+        SetupApply.current(state.settings) ?? .parakeet(id: ModelCatalog.defaultParakeet.id)
+    }
+
+    /// Parakeet's models and Whisper Turbo, plus the current Whisper model if
+    /// it's another one, so the picker never shows a blank selection.
+    private var options: [SetupRecommendation.Speech] {
+        var out: [SetupRecommendation.Speech] = ModelCatalog.parakeetModels.map { .parakeet(id: $0.id) }
+        out.append(.whisper(id: ModelCatalog.whisperTurboID))
+        if case .whisper(let id) = speech, id != ModelCatalog.whisperTurboID { out.append(speech) }
+        return out
     }
 
     var body: some View {
-        @Bindable var s = state
+        let speech = speech
         VStack(alignment: .leading, spacing: 14) {
-            StepHeading(
-                title: "Download a transcription model",
-                detail: "Dictator needs at least one speech-to-text model on disk. Pick one — you can change it later in Settings."
-            )
+            HStack {
+                Text("Choose your models")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                Spacer()
+                Button("Use recommended", action: onRecommended)
+                    .buttonStyle(.borderless)
+            }
 
-            // Inline Parakeet variant picker. v3 covers 25 European languages
-            // out of the box; v2 is English-only with slightly better English
-            // WER. Showing the choice up front saves multilingual users from
-            // a "why can't it understand my Polish" first-run experience and
-            // English-only users from carrying multilingual model weight.
-            Picker("Model", selection: Binding(
-                get: { s.settings.parakeetModelID },
-                set: { newID in
-                    s.settings.parakeetModelID = newID
-                    if s.settings.transcriptionEngine != .parakeet {
-                        s.settings.transcriptionEngine = .parakeet
-                    }
+            Picker("Speech", selection: Binding(
+                get: { speech.signatureKey },
+                set: { key in
+                    guard let pick = options.first(where: { $0.signatureKey == key }) else { return }
+                    SetupApply.apply(pick, to: &state.settings)
                     state.save()
                 }
             )) {
-                ForEach(ModelCatalog.parakeetModels, id: \.id) { m in
-                    Text(m.displayName).tag(m.id)
+                ForEach(options, id: \.signatureKey) { option in
+                    Text(SetupApply.name(option)).tag(option.signatureKey)
                 }
             }
             .pickerStyle(.menu)
 
             ModelDownloadCard(
-                title: transcriptionModel.displayName,
-                subtitle: transcriptionModel.note,
-                sizeMB: transcriptionModel.approxSizeMB,
-                ramMB: transcriptionModel.approxRAMMB,
-                state: manager.parakeetStates[transcriptionModel.id] ?? .unknown,
+                title: SetupApply.name(speech),
+                subtitle: {
+                    switch speech {
+                    case .parakeet(let id): return ModelCatalog.parakeet(id: id)?.note ?? ""
+                    case .whisper(let id): return ModelCatalog.whisper(id: id)?.note ?? ""
+                    }
+                }(),
+                sizeMB: SetupApply.sizeMB(speech),
+                ramMB: SetupApply.ramMB(speech),
+                state: SetupApply.state(speech, manager),
                 primaryLabel: "Required",
                 primaryStyle: .required,
-                onDownload: {
-                    manager.downloadParakeet(transcriptionModel.id, using: ParakeetServiceHolder.shared)
-                },
-                onCancel: {
-                    manager.cancelParakeetDownload(transcriptionModel.id)
-                }
+                onDownload: { SetupApply.download(speech, manager) },
+                onCancel: { SetupApply.cancel(speech, manager) }
             )
-            .onAppear {
-                // Make sure the active engine matches what the wizard
-                // downloads — otherwise a user on a pre-existing install with
-                // engine=whisper would download Parakeet but still try to
-                // transcribe with Whisper afterwards.
-                if s.settings.transcriptionEngine != .parakeet {
-                    s.settings.transcriptionEngine = .parakeet
-                    state.save()
-                }
-            }
 
             LLMSection()
 
             Spacer(minLength: 0)
-
-            Text("Downloads continue in the background — you can move on. The first dictation waits for the transcription model to finish.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { manager.refreshCachedStates() }
     }
+}
 
+extension SetupRecommendation.Speech {
+    /// A stable key for pickers.
+    var signatureKey: String {
+        switch self {
+        case .parakeet(let id): "parakeet:\(id)"
+        case .whisper(let id): "whisper:\(id)"
+        }
+    }
 }
 
 private struct LLMSection: View {

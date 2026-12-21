@@ -36,7 +36,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DICTATOR_SHOTS="modes hud-styles assistant-draft journal chat demo-history"
 MEETINGS_SHOTS="today companion live-recording notes coach"
 # Developer checks: built and captured when named, never placed in docs/media.
-CHECK_SHOTS="languages languages-sheet"
+CHECK_SHOTS="languages languages-sheet models-step models-rec"
 WANT="$*"
 wanted() { [ -z "$WANT" ] || [[ " $WANT " == *" $1 "* ]]; }
 any_wanted() { local s; for s in $1; do wanted "$s" && return 0; done; return 1; }
@@ -114,7 +114,7 @@ build() {
     exit 1
   fi
 }
-if any_wanted "$DICTATOR_SHOTS" || [[ " $WANT " == *" languages"* ]]; then build Dictator; fi
+if any_wanted "$DICTATOR_SHOTS" || [[ " $WANT " == *" languages"* ]] || [[ " $WANT " == *" models-"* ]]; then build Dictator; fi
 if any_wanted "$MEETINGS_SHOTS"; then build DictatorMeetings; fi
 if [ -n "${BUILD_ONLY:-}" ]; then
   say "Build only — no captures"

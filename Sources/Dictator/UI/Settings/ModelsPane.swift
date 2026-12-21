@@ -82,6 +82,8 @@ private struct TranscriptionModelsPane: View {
     var body: some View {
         @Bindable var s = state
         Form {
+            SetupRecommendationSection()
+
             Section {
                 Picker("Engine", selection: Binding(
                     get: { s.settings.transcriptionEngine },

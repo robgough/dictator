@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- Setup now recommends speech and formatting models for the languages you chose and your Mac's memory, says why, and lets you choose your own instead. Settings → Models shows the same recommendation when your setup differs, with what each change costs; nothing downloads until you click Switch.
 - Choosing your languages, in setup and in Settings, now groups them by how well your speech model hears them, with flags and each language's own name, and asks which one you mostly use when you pick more than one, so short dictations get that language's spoken punctuation. Languages your speech model can't hear, including Norwegian and Catalan on Parakeet, are no longer offered; any you'd already chosen stay chosen.
 - Formatting no longer cuts off the end of Greek dictations, or of longer ones in Czech, Slovak, Hungarian and Slovenian. If a reply does run out of room, Dictator now pastes your words as spoken instead of the cut-off text.
 - French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.

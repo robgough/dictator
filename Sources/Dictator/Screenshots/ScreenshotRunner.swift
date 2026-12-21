@@ -55,6 +55,8 @@ enum ScreenshotRunner {
         case "hud-film":        filmHUD()
         case "languages":       captureLanguagesOnboarding()
         case "languages-sheet": captureLanguagesSheet()
+        case "models-step":     captureModelsStep()
+        case "models-rec":      captureModelsRecommendation()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")
             exit(64)
@@ -304,6 +306,46 @@ enum ScreenshotRunner {
         window.makeKeyAndOrderFront(nil)
         languagesWindow = window
         ScreenshotWindowCapture.settle(seconds: 1.2)
+        write(window)
+    }
+
+    /// `DICTATOR_SCREENSHOT_LANGS` ("de,en", first is primary) for the
+    /// recommendation shots; German and English by default.
+    private static func seedShotLanguages() {
+        let codes = (ProcessInfo.processInfo.environment["DICTATOR_SCREENSHOT_LANGS"] ?? "de,en")
+            .split(separator: ",").map(String.init)
+        let languages = codes.compactMap(DictationLanguage.init(rawValue:))
+        AppState.shared.settings.dictationLanguages = languages
+        AppState.shared.settings.primaryDictationLanguage = languages.first
+    }
+
+    /// The onboarding Models step's recommendation for the seeded languages.
+    private static func captureModelsStep() {
+        seedShotLanguages()
+        AppState.shared.settings.hasCompletedOnboarding = false
+        AppState.shared.showOnboarding()
+        ScreenshotWindowCapture.settle(seconds: 1.5)
+        guard let window = ScreenshotWindowCapture.window(where: { $0.title == "Welcome to Dictator" })
+        else { fail("no onboarding window") }
+        write(window)
+    }
+
+    /// Settings → Models with a setup that differs from the recommendation
+    /// (Parakeet v3 and Apple's model, for German and English by default).
+    private static func captureModelsRecommendation() {
+        seedShotLanguages()
+        AppState.shared.settings.transcriptionEngine = .parakeet
+        AppState.shared.settings.parakeetModelID = "parakeet-tdt-0.6b-v3"
+        AppState.shared.settings.llmEngine = .apple
+        AppState.shared.settings.dismissedSetupRecommendation = nil
+        let controller = SettingsWindowController.shared
+        controller.model.section = .models
+        controller.model.modelsTab = .transcription
+        controller.show()
+        ScreenshotWindowCapture.settle(seconds: 1.2)
+        guard let window = settingsWindow() else { fail("no settings window") }
+        ScreenshotWindowCapture.place(window, size: NSSize(width: 940, height: 700))
+        ScreenshotWindowCapture.settle(seconds: 1.0)
         write(window)
     }
 
