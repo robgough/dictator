@@ -52,3 +52,5 @@ scratch/
 
 # Downloaded test audio (testdata/ holds only manifests and fetch scripts).
 testdata/audio/
+testdata/lingualibre/raw/
+testdata/lingualibre/clips/*/

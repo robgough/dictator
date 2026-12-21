@@ -31,3 +31,21 @@ mismatch. `make_manifest.py` is how the manifest was built.
 `results-2026-12.md` is the December 2026 baseline: Parakeet Ultra and v3,
 Cohere Transcribe Nano, Nemotron Unified and Canary, with and without a
 language hint, scored by `scratch/multilingual-asr-check`.
+
+## Native speakers (Lingua Libre / Wiktionary on Commons)
+
+972 single-word recordings from 102 named speakers: letter names, spoken
+punctuation words and ordinary words in German and French (all letters),
+with partial Spanish, Italian and Portuguese. `tools/build.py` splices them
+(fixed seed) into spellings and cue sentences described by `clips/clips.json`.
+Licences per file in `manifest.json`; names in `CREDITS.md`. Mostly CC BY-SA,
+so spliced clips are share-alike too. Neither the audio nor the clips are
+committed.
+
+    python3 -I testdata/lingualibre/tools/fetch.py testdata/lingualibre/manifest.json testdata/lingualibre/raw
+    python3 -I testdata/lingualibre/tools/build.py testdata/lingualibre/raw testdata/lingualibre/clips
+
+The fetch uses Commons' MP3/Ogg transcodes, because upload.wikimedia.org
+throttles anonymous downloads of originals; a file Wikimedia re-transcodes
+reports RETRANSCODED (`ACCEPT_RETRANSCODED=1` keeps it, `ORIGINALS=1` fetches
+originals slowly). The scoring harness is scratch/native-speech-check.
