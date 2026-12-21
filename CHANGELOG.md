@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - Whisper Turbo with the language left on Automatic now detects the language you speak. Before, it assumed English, so other languages came out translated into English or not at all.
 - Settings → Usage now shows your last year of dictation as a heat map across the full width of the page, one square per day; hover a day to see its date and how many dictations it had.
 - The small island no longer bunches its working steps in the middle: the icon and title sit at the left and the activity wave at the right, like the large island.

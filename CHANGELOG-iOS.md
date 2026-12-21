@@ -17,6 +17,7 @@ listing — keep entries as plain bullet lines.
 
 ## Unreleased
 
+- French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".
 - Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. With Tidy on, words that are also ordinary words, like Dutch "punt" or Polish "kropka", are judged from the sentence, so "een goed punt" keeps its point.
 - Tell Dictator which languages you dictate in, during setup or in Settings → Languages, so spoken punctuation follows the right one and the right speech model is suggested.

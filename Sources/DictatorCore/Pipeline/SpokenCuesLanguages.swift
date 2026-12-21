@@ -215,11 +215,11 @@ extension SpokenCues {
         cues: [
             .init(pattern: "nouveau[ \\t]+paragraphe", output: "\n\n", role: .lineBreak),
             .init(pattern: "(?:à[ \\t]+la[ \\t]+ligne|nouvelle[ \\t]+ligne|retour[ \\t]+à[ \\t]+la[ \\t]+ligne)", output: "\n", role: .lineBreak),
-            .init(pattern: "(?:ouvrez|ouvrir|ouvre)[ \\t]+(?:la[ \\t]+)?parenthèse|parenthèse[ \\t]+ouvrante", output: "(", role: .opener),
-            .init(pattern: "(?:fermez|fermer|ferme)[ \\t]+(?:la[ \\t]+)?parenthèse|parenthèse[ \\t]+fermante", output: ")", role: .closer),
-            .init(pattern: "(?:ouvrez|ouvrir|ouvre)[ \\t]+(?:les[ \\t]+)?guillemets|guillemet[ \\t]+ouvrant", output: "\u{00AB}", role: .opener),   // «
-            .init(pattern: "(?:fermez|fermer|ferme)[ \\t]+(?:les[ \\t]+)?guillemets|guillemet[ \\t]+fermant", output: "\u{00BB}", role: .closer),  // »
-            .init(pattern: "points[ \\t]+de[ \\t]+suspension", output: "\u{2026}", role: .mark),
+            .init(pattern: "(?:ouvrez|ouvrir|ouvre|ouvré)[ \\t]+(?:la[ \\t]+)?parenthèse|parenthèse[ \\t]+ouvrante", output: "(", role: .opener),
+            .init(pattern: "(?:fermez|fermer|ferme|fermé)[ \\t]+(?:la[ \\t]+)?parenthèse|parenthèse[ \\t]+fermante", output: ")", role: .closer),
+            .init(pattern: "(?:ouvrez|ouvrir|ouvre|ouvré)[ \\t]+(?:les[ \\t]+)?guillemets|guillemet[ \\t]+ouvrant", output: "\u{00AB}", role: .opener),   // «
+            .init(pattern: "(?:fermez|fermer|ferme|fermé)[ \\t]+(?:les[ \\t]+)?guillemets|guillemet[ \\t]+fermant", output: "\u{00BB}", role: .closer),  // »
+            .init(pattern: "points?[ \\t]+de[ \\t]+suspension", output: "\u{2026}", role: .mark),
             .init(pattern: "point[ \\t]+d['’][ \\t]*interrogation", output: "?", role: .terminal),
             .init(pattern: "point[ \\t]+d['’][ \\t]*exclamation", output: "!", role: .terminal),
             .init(pattern: "point[ \\t-]+virgule", output: ";", role: .mark),
