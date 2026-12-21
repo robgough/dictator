@@ -335,6 +335,17 @@ struct DictatorSettings: Codable, Equatable {
     /// the person, not the Mac.
     var dictationLanguages: [DictationLanguage] = []
 
+    /// Which of `dictationLanguages` the user mostly dictates in, asked only
+    /// when they pick two or more. The spoken-punctuation fallback when a
+    /// dictation's language can't be told confidently. Read it through
+    /// `effectivePrimaryDictationLanguage`: a synced file from another Mac
+    /// can leave it pointing at a language no longer in the list.
+    var primaryDictationLanguage: DictationLanguage? = nil
+
+    var effectivePrimaryDictationLanguage: DictationLanguage? {
+        DictationLanguage.effectivePrimary(primaryDictationLanguage, among: dictationLanguages)
+    }
+
     /// Watch for words the user fixes by hand just after a dictation lands,
     /// and offer them as dictionary rules (see `CorrectionWatcher`). Off by
     /// default — it re-reads the focused field a few seconds after pasting,
@@ -571,6 +582,8 @@ struct DictatorSettings: Codable, Equatable {
         // than failing the whole settings decode.
         self.dictationLanguages = ((try? c.decodeIfPresent([String].self, forKey: .dictationLanguages)) ?? nil)?
             .compactMap { DictationLanguage(rawValue: $0) }.filter { $0 != .auto } ?? d.dictationLanguages
+        self.primaryDictationLanguage = ((try? c.decodeIfPresent(String.self, forKey: .primaryDictationLanguage)) ?? nil)
+            .flatMap { DictationLanguage(rawValue: $0) }.flatMap { $0 == .auto ? nil : $0 }
         self.journalTriggerMode = try c.decodeIfPresent(TriggerMode.self, forKey: .journalTriggerMode) ?? d.journalTriggerMode
         self.journalPathTemplate = try c.decodeIfPresent(String.self, forKey: .journalPathTemplate) ?? d.journalPathTemplate
         self.journalHeaderTemplate = try c.decodeIfPresent(String.self, forKey: .journalHeaderTemplate) ?? d.journalHeaderTemplate
@@ -1562,6 +1575,7 @@ struct DictatorSettings: Codable, Equatable {
         case learnFromCorrectionsEnabled
         case pasteIntoStartingAppEnabled
         case dictationLanguages
+        case primaryDictationLanguage
         case journalTriggerMode, journalPathTemplate, journalHeaderTemplate
         case journalEntryTemplate, journalModeID
     }
@@ -1635,6 +1649,7 @@ struct DictatorSettings: Codable, Equatable {
         "learnFromCorrectionsEnabled",
         "pasteIntoStartingAppEnabled",
         "dictationLanguages",
+        "primaryDictationLanguage",
         "journalTriggerMode",
         "journalPathTemplate",
         "journalHeaderTemplate",

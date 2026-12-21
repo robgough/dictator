@@ -34,6 +34,19 @@ enum DictatorIOSSettings {
         decodeLanguages(UserDefaults.standard.string(forKey: dictationLanguagesKey) ?? "")
     }
 
+    /// Which of the user's languages they mostly dictate in, as a code; empty
+    /// when unset. Asked only when they pick two or more, and the
+    /// spoken-punctuation fallback when a dictation's language is unclear.
+    static let primaryDictationLanguageKey = "DictatorIOS.primaryDictationLanguage"
+
+    /// The stored primary while it's still one of the user's languages, else
+    /// the first of them; nil with fewer than two.
+    static var primaryDictationLanguage: DictationLanguage? {
+        DictationLanguage.effectivePrimary(
+            DictationLanguage(rawValue: UserDefaults.standard.string(forKey: primaryDictationLanguageKey) ?? ""),
+            among: dictationLanguages)
+    }
+
     /// Gates the optional Apple Foundation Models post-transcription
     /// cleanup pass. Defaults to ON when the device supports Apple
     /// Intelligence (the cleanup is genuinely useful for filler-heavy
@@ -166,7 +179,8 @@ enum DictatorIOSSettings {
             times: defaults.bool(forKey: cueTimesKey),
             currency: defaults.bool(forKey: cueCurrencyKey),
             emojis: defaults.bool(forKey: cueEmojisKey),
-            languages: dictationLanguages
+            languages: dictationLanguages,
+            primaryLanguage: primaryDictationLanguage
         )
     }
 }

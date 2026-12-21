@@ -53,6 +53,8 @@ enum ScreenshotRunner {
         case "journal":         captureJournal()
         case "chat":            captureChat()
         case "hud-film":        filmHUD()
+        case "languages":       captureLanguagesOnboarding()
+        case "languages-sheet": captureLanguagesSheet()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")
             exit(64)
@@ -259,6 +261,50 @@ enum ScreenshotRunner {
         guard let path = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
         let size = ScreenshotWindowCapture.capture(window, to: path)
         ScreenshotWindowCapture.finish(size, path: path)
+    }
+
+    // MARK: - Language picker (developer checks, not marketing shots)
+
+    /// The onboarding wizard on its Languages step, two languages chosen so
+    /// the "Mostly in" picker shows.
+    private static func captureLanguagesOnboarding() {
+        AppState.shared.settings.dictationLanguages = [.english, .french]
+        AppState.shared.settings.primaryDictationLanguage = .french
+        AppState.shared.showOnboarding()
+        ScreenshotWindowCapture.settle(seconds: 1.2)
+        guard let window = ScreenshotWindowCapture.window(where: { $0.title == "Welcome to Dictator" })
+        else { fail("no onboarding window") }
+        write(window)
+    }
+
+    /// The grid Settings → General's language sheet scrolls, unscrolled in a
+    /// window of its own (a sheet can't be captured apart from its parent),
+    /// so every group shows at once. Norwegian is chosen on Parakeet, so the
+    /// "not supported" group and the "Mostly in" picker show too.
+    private static var languagesWindow: NSWindow?
+    private static func captureLanguagesSheet() {
+        AppState.shared.settings.dictationLanguages = [.english, .german, .norwegian]
+        AppState.shared.settings.primaryDictationLanguage = .german
+        // DICTATOR_SCREENSHOT_WHISPER=1 shows Whisper Turbo's longer list.
+        if ProcessInfo.processInfo.environment["DICTATOR_SCREENSHOT_WHISPER"] == "1" {
+            AppState.shared.settings.transcriptionEngine = .whisper
+            AppState.shared.settings.whisperModelID = "openai_whisper-large-v3-v20240930_turbo"
+            AppState.shared.settings.dictationLanguages = [.english, .japanese, .vietnamese]
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 900),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentViewController = NSHostingController(
+            rootView: VStack(alignment: .leading, spacing: 16) {
+                DictationLanguageGrid()
+                PrimaryDictationLanguagePicker()
+            }
+            .padding(20).frame(width: 640)
+            .environment(AppState.shared))
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        languagesWindow = window
+        ScreenshotWindowCapture.settle(seconds: 1.2)
+        write(window)
     }
 
     // MARK: - HUD film (developer tool, not a marketing shot)

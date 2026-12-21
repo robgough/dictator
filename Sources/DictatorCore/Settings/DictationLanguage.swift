@@ -118,14 +118,20 @@ public enum DictationLanguage: String, Codable, CaseIterable, Identifiable, Send
     /// when the active engine can't actually hear the chosen language.
     ///
     /// Whisper covers all of these, so the warning is Parakeet-only.
+    ///
+    /// Norwegian and Catalan are in Parakeet's nominal 25 but not in fact:
+    /// on FLEURS it writes Norwegian as Swedish (64% WER) and Catalan as
+    /// something other than Catalan (70%) — `testdata/fleurs/results-2026-12.md`. Keep this in
+    /// step with `supportTier(on:)` in `LanguageSupport.swift`.
     public var isParakeetSupported: Bool {
         switch self {
         case .auto, .english, .spanish, .french, .german, .italian, .portuguese,
-             .dutch, .catalan, .swedish, .danish, .norwegian, .finnish, .polish,
+             .dutch, .swedish, .danish, .finnish, .polish,
              .czech, .slovak, .slovenian, .croatian, .romanian, .hungarian,
              .bulgarian, .greek, .russian, .ukrainian:
             return true
-        case .turkish, .arabic, .hebrew, .hindi, .japanese, .korean, .chinese,
+        case .catalan, .norwegian,
+             .turkish, .arabic, .hebrew, .hindi, .japanese, .korean, .chinese,
              .vietnamese, .thai, .indonesian, .malay:
             return false
         }
@@ -135,16 +141,6 @@ public enum DictationLanguage: String, Codable, CaseIterable, Identifiable, Send
 // MARK: - The languages a user dictates in
 
 extension DictationLanguage {
-    /// Languages offered when asking "which languages do you dictate in?",
-    /// English first and the rest alphabetical. Parakeet-only lists (iOS)
-    /// pass `parakeetOnly`.
-    public static func dictationChoices(parakeetOnly: Bool) -> [DictationLanguage] {
-        let rest = selectable
-            .filter { $0 != .english && (!parakeetOnly || $0.isParakeetSupported) }
-            .sorted { $0.label < $1.label }
-        return [.english] + rest
-    }
-
     /// "All languages", "English and German", "English, German and 3 more".
     public static func summary(of languages: [DictationLanguage]) -> String {
         let names = languages.map(\.label)
@@ -159,7 +155,10 @@ extension DictationLanguage {
 
     /// Toggle one language in a "dictates in" list, keeping the list in
     /// `choices` order. An empty list means all languages, so switching one on
-    /// from there starts a list of just that one.
+    /// from there starts a list of just that one. Anything not in `choices` is
+    /// dropped, so `choices` must include every language already chosen —
+    /// the tiles of `pickerSections(for:selected:)` in `LanguageSupport.swift`
+    /// do.
     public static func toggling(_ language: DictationLanguage, in languages: [DictationLanguage],
                                 choices: [DictationLanguage]) -> [DictationLanguage] {
         var set = Set(languages)

@@ -56,10 +56,16 @@ extension SpokenCues {
     /// Slovak, Danish and Norwegian, Russian and Ukrainian) are easy to confuse
     /// on a short dictation, and the wrong table turns ordinary words into
     /// punctuation.
+    ///
+    /// `primary` is the language the user said they mostly dictate in. When
+    /// the recogniser is unsure — a short dictation, mostly names — that's
+    /// the better bet than English, so it's used if it's one of `languages`
+    /// and has a table. A confident answer, English included, still wins.
     static func cueLanguage(
         for text: String,
         spoken: DictationLanguage,
-        among languages: [DictationLanguage] = []
+        among languages: [DictationLanguage] = [],
+        primary: DictationLanguage? = nil
     ) -> DictationLanguage? {
         if spoken != .auto {
             return localisedCueLanguages.contains(spoken) ? spoken : nil
@@ -72,9 +78,13 @@ extension SpokenCues {
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = ([.english] + candidates).compactMap(\.nlLanguage)
         recognizer.processString(text)
+        let fallback = primary.flatMap { p in
+            languages.contains(p) && localisedCueLanguages.contains(p) ? p : nil
+        }
         guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first,
-              confidence >= 0.6,
-              let match = DictationLanguage(nlLanguage: language),
+              confidence >= 0.6
+        else { return fallback }
+        guard let match = DictationLanguage(nlLanguage: language),
               localisedCueLanguages.contains(match),
               candidates.contains(match)
         else { return nil }

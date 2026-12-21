@@ -17,6 +17,7 @@ listing — keep entries as plain bullet lines.
 
 ## Unreleased
 
+- Choosing your languages now groups them by how well Parakeet hears them, with flags and each language's own name, and asks which one you mostly use when you pick more than one, so short dictations get that language's spoken punctuation. Norwegian and Catalan are no longer offered, as Parakeet writes them as another language; if you'd chosen one it stays chosen.
 - French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".
 - Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. With Tidy on, words that are also ordinary words, like Dutch "punt" or Polish "kropka", are judged from the sentence, so "een goed punt" keeps its point.

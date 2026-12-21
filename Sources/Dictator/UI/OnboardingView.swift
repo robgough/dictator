@@ -6,8 +6,9 @@ import SwiftUI
 /// otherwise have to discover inside Settings before dictation works:
 ///   1. Welcome / what this app is.
 ///   2. Mic + Accessibility grants (without these, dictation is dead in the water).
-///   3. Picking and downloading a transcription model (and optionally an LLM).
-///   4. The hotkey to actually use.
+///   3. Which languages they dictate in.
+///   4. Picking and downloading a transcription model (and optionally an LLM).
+///   5. The hotkey to actually use.
 ///
 /// The window is shown once on first launch when
 /// `settings.hasCompletedOnboarding == false`, and is re-openable from the menu
@@ -82,6 +83,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
 private enum OnboardingStep: Int, CaseIterable {
     case welcome
     case permissions
+    case languages
     case models
     case ready
 
@@ -89,6 +91,7 @@ private enum OnboardingStep: Int, CaseIterable {
         switch self {
         case .welcome: "Welcome"
         case .permissions: "Permissions"
+        case .languages: "Languages"
         case .models: "Models"
         case .ready: "Ready"
         }
@@ -99,7 +102,8 @@ private struct OnboardingView: View {
     let onComplete: () -> Void
     let onSkip: () -> Void
 
-    @State private var step: OnboardingStep = .welcome
+    // The `languages` screenshot opens straight on its step.
+    @State private var step: OnboardingStep = ScreenshotMode.shot == "languages" ? .languages : .welcome
     /// Mirrors `MicPermission.status()` so we can gate the Continue button
     /// without forcing every step view to bubble the same value back up.
     /// Mic access is the one non-negotiable permission — without it the
@@ -122,6 +126,7 @@ private struct OnboardingView: View {
                 switch step {
                 case .welcome:     WelcomeStep()
                 case .permissions: PermissionsStep()
+                case .languages:   LanguagesStep()
                 case .models:      ModelsStep()
                 case .ready:       ReadyStep()
                 }
@@ -636,6 +641,25 @@ private struct PermissionCard<Trailing: View>: View {
 
 // MARK: - Step 3: Models
 
+/// Which languages the user dictates in, before the model step that
+/// downloads for them. The grid moves an English-only Parakeet pick to the
+/// multilingual default when the answer is anything but English.
+private struct LanguagesStep: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Which languages do you dictate in?")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+            ScrollView {
+                DictationLanguageGrid(followsWithModel: true)
+                    .padding(.bottom, 8)
+            }
+            .scrollIndicators(.automatic)
+            PrimaryDictationLanguagePicker()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct ModelsStep: View {
     @Environment(AppState.self) private var state
     @State private var manager = ModelManager.shared
@@ -652,19 +676,8 @@ private struct ModelsStep: View {
         VStack(alignment: .leading, spacing: 14) {
             StepHeading(
                 title: "Download a transcription model",
-                detail: "Dictator needs at least one speech-to-text model on disk. Tell it which languages you dictate in, then pick a model — you can change both later in Settings."
+                detail: "Dictator needs at least one speech-to-text model on disk. Pick one — you can change it later in Settings."
             )
-
-            DictationLanguagesRow()
-                // v2 hears English only; anyone who just said they dictate in
-                // something else needs a multilingual model, and this is the
-                // step that downloads it.
-                .onChange(of: s.settings.dictationLanguages) { _, languages in
-                    if languages != [.english], s.settings.parakeetModelID == "parakeet-tdt-0.6b-v2" {
-                        s.settings.parakeetModelID = ModelCatalog.defaultParakeet.id
-                        state.save()
-                    }
-                }
 
             // Inline Parakeet variant picker. v3 covers 25 European languages
             // out of the box; v2 is English-only with slightly better English

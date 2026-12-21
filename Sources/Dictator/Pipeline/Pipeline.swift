@@ -1156,7 +1156,8 @@ final class Pipeline {
         var cueOptions = spokenCuesOptions(for: currentMode)
         if cueOptions.anyEnabled {
             inFlight.cueLanguage = SpokenCues.cueLanguage(for: trimmed, spoken: currentMode.spokenLanguage,
-                                                          among: cueOptions.languages)
+                                                          among: cueOptions.languages,
+                                                          primary: cueOptions.primaryLanguage)
             if cueOptions.punctuation, engineJudgesAmbiguousCues,
                currentLLM() != nil, let first = currentMode.passes.first,
                [.format, .polish, .messages].contains(first.kind), let language = inFlight.cueLanguage,
@@ -2222,7 +2223,8 @@ final class Pipeline {
             times: mode.timeCuesEnabled,
             currency: mode.currencyCuesEnabled,
             emojis: mode.emojiCuesEnabled,
-            languages: settings.dictationLanguages
+            languages: settings.dictationLanguages,
+            primaryLanguage: settings.effectivePrimaryDictationLanguage
         )
     }
 
@@ -2832,7 +2834,9 @@ final class Pipeline {
         // mode binding, so the substitution is always on here — disabling
         // it would silently swallow user-spoken punctuation in their
         // instruction with no surface to expose it.
-        instruction = SpokenCues.apply(to: instruction, options: .init(languages: settings.dictationLanguages),
+        instruction = SpokenCues.apply(to: instruction,
+                                       options: .init(languages: settings.dictationLanguages,
+                                                      primaryLanguage: settings.effectivePrimaryDictationLanguage),
                                        language: .auto)
 
         // Deterministic memory path. "Remember that I always sign off Cheers"

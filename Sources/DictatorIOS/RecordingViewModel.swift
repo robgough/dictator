@@ -934,7 +934,8 @@ final class RecordingViewModel {
         var cueOptions = DictatorIOSSettings.cueOptions
         var cueRule: String? = nil
         if tidyOn, cueOptions.punctuation,
-           let language = SpokenCues.cueLanguage(for: raw, spoken: .auto, among: cueOptions.languages),
+           let language = SpokenCues.cueLanguage(for: raw, spoken: .auto, among: cueOptions.languages,
+                                                 primary: cueOptions.primaryLanguage),
            let rule = SpokenCues.ambiguousCuePromptRule(for: language, among: cueOptions.languages, standalone: true) {
             cueOptions.deferAmbiguous = true
             cueRule = rule
