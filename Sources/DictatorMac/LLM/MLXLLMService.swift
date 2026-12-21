@@ -392,22 +392,34 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
         // defensively.
         let userText = LLMTextUtilities.wrapAsData(text)
 
-        let approxInputTokens = max(8, text.count / 4)
-        let maxTokens = min(2048,
-                            max(24,
-                                Int(Double(approxInputTokens) * maxTokenMultiplier) + maxTokenConstant))
-        let generated = try await container.perform { (ctx: ModelContext) -> MLXGeneration in
+        // The reply budget comes from the input's real token count, not
+        // characters ÷ 4: that guess holds for English but Greek, Czech,
+        // Slovak and Hungarian need far more tokens per character, so their
+        // outputs were cut mid-sentence (44 of 50 Greek on Gemma 4 E2B) and
+        // a chopped tail mostly slipped past the gates
+        // (scratch/e2e-format-check).
+        let generated = try await container.perform { (ctx: ModelContext) -> (MLXGeneration, Int) in
+            let inputTokens = max(8, ctx.tokenizer.encode(text: text).count)
+            let maxTokens = min(2048,
+                                max(24,
+                                    Int(Double(inputTokens) * maxTokenMultiplier) + maxTokenConstant))
             let userInput = UserInput(chat: [
                 .system(systemPrompt),
                 .user(userText)
             ], additionalContext: chatTemplateContext)
             let params = GenerateParameters(maxTokens: maxTokens, temperature: 0.0, topP: 1.0)
-            return try await Self.generateMeasured(
+            let result = try await Self.generateMeasured(
                 userInput, parameters: params, context: ctx, shouldStop: cancellation)
+            return (result, maxTokens)
         }
 
-        recordUsage(generated, defaultKind: PerformanceLLMKind.pass, cancelled: cancellation())
-        return LLMTextUtilities.clean(generated.output)
+        let (generation, budget) = generated
+        recordUsage(generation, defaultKind: PerformanceLLMKind.pass, cancelled: cancellation())
+        // A reply that ran into the budget was cut off, and a cut-off reply
+        // must never be pasted. Returning nothing sends the pass down the
+        // empty-output path, which falls back to the transcript.
+        if generation.outputTokens >= budget { return "" }
+        return LLMTextUtilities.clean(generation.output)
     }
 
     /// Plain system+user completion. No `<<< >>>` wrapping — the caller owns the

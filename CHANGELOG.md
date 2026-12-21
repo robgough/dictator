@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- Formatting no longer cuts off the end of Greek dictations, or of longer ones in Czech, Slovak, Hungarian and Slovenian. If a reply does run out of room, Dictator now pastes your words as spoken instead of the cut-off text.
 - French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - Whisper Turbo with the language left on Automatic now detects the language you speak. Before, it assumed English, so other languages came out translated into English or not at all.
 - Settings → Usage now shows your last year of dictation as a heat map across the full width of the page, one square per day; hover a day to see its date and how many dictations it had.
