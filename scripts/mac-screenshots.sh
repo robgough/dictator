@@ -36,7 +36,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DICTATOR_SHOTS="modes hud-styles assistant-draft journal chat demo-history"
 MEETINGS_SHOTS="today companion live-recording notes coach"
 # Developer checks: built and captured when named, never placed in docs/media.
-CHECK_SHOTS="languages languages-sheet models-step models-rec ready-step"
+CHECK_SHOTS="languages languages-sheet models-step models-rec models-rerun ready-step no-model"
 WANT="$*"
 wanted() { [ -z "$WANT" ] || [[ " $WANT " == *" $1 "* ]]; }
 any_wanted() { local s; for s in $1; do wanted "$s" && return 0; done; return 1; }
@@ -114,7 +114,7 @@ build() {
     exit 1
   fi
 }
-if any_wanted "$DICTATOR_SHOTS" || [[ " $WANT " == *" languages"* ]] || [[ " $WANT " == *" models-"* ]] || [[ " $WANT " == *" ready-"* ]]; then build Dictator; fi
+if any_wanted "$DICTATOR_SHOTS" || [[ " $WANT " == *" languages"* ]] || [[ " $WANT " == *" models-"* ]] || [[ " $WANT " == *" ready-"* ]] || [[ " $WANT " == *" no-model "* ]]; then build Dictator; fi
 if any_wanted "$MEETINGS_SHOTS"; then build DictatorMeetings; fi
 if [ -n "${BUILD_ONLY:-}" ]; then
   say "Build only — no captures"
@@ -135,6 +135,11 @@ shoot() {
   wanted "$shot" || return 0
   local data="$WORK/data-$shot"
   rm -rf "$data"; mkdir -p "$data"
+  if [ "$shot" = models-rerun ]; then
+    # Copy-on-write clone: instant, no disk used, and the real ones stay untouched.
+    mkdir -p "$data/Application Support/Dictator"
+    cp -cR "$HOME/Library/Application Support/Dictator/Models" "$data/Application Support/Dictator/Models"
+  fi
   # Never let a previous run's PNG stand in for a capture that failed.
   rm -f "$RAW/$shot.png"
   say "Capturing $shot"

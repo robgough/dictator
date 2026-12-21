@@ -126,9 +126,9 @@ language above, plus Norwegian and Catalan. "Komma", "virgule", "przecinek".
   three are written but untested.
 - German and French were also checked with recordings of native speakers.
 - Some of these words are ordinary words too: Dutch "punt" is a full stop and a
-  point. For those, the formatting model decides from the sentence. In the Clean
-  style, the models we suggest converted 9 to 13 of 13 real stops, and the most
-  any of them changed was one of 13 ordinary uses.
+  point. For those, the formatting model decides from the sentence. Of 13 real
+  stops, Qwen 3.5 4B and 9B converted 9 to 13, and Apple's model 10 to 12. Of 13
+  ordinary uses, the Qwen models got at most one wrong and Apple's two or three.
 
 **Spelling a word to correct it** is less dependable outside English. With native
 German speakers it was exact about half the time, and Ä, Ü and ß never came

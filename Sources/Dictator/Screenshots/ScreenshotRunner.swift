@@ -57,6 +57,8 @@ enum ScreenshotRunner {
         case "languages-sheet": captureLanguagesSheet()
         case "models-step", "ready-step": captureModelsStep()
         case "models-rec":      captureModelsRecommendation()
+        case "models-rerun":    captureModelsRerun()
+        case "no-model":        captureNoModel()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")
             exit(64)
@@ -328,6 +330,68 @@ enum ScreenshotRunner {
         guard let window = ScreenshotWindowCapture.window(where: { $0.title == "Welcome to Dictator" })
         else { fail("no onboarding window") }
         write(window)
+    }
+
+    /// Setup re-run on a Mac that already works: the footer must say plain
+    /// "Continue" and leave the models alone. The script clones the installed
+    /// models into the sandbox for this one.
+    private static func captureModelsRerun() {
+        seedShotLanguages()
+        let state = AppState.shared
+        state.settings.transcriptionEngine = .parakeet
+        state.settings.parakeetModelID = "parakeet-ultra"
+        state.settings.llmEngine = .mlx
+        state.settings.llmModelID = "mlx-community/gemma-4-E2B-it-qat-4bit"
+        state.settings.hasCompletedOnboarding = true
+        state.showOnboarding()
+        ScreenshotWindowCapture.settle(seconds: 1.5)
+        guard let window = ScreenshotWindowCapture.window(where: { $0.title == "Welcome to Dictator" })
+        else { fail("no onboarding window") }
+        write(window)
+    }
+
+    /// The real dictation, journal and assistant entry points with no models
+    /// on disk: each must refuse with a message and download nothing. Writes
+    /// the message in every HUD style beside the main output.
+    private static func captureNoModel() {
+        let state = AppState.shared
+        state.settings.transcriptionEngine = .parakeet
+        state.settings.parakeetModelID = "parakeet-ultra"
+        state.settings.llmEngine = .mlx
+        filmHUDController = DictationHUDController(state: state)
+        let manager = ModelManager.shared
+        let starts: [(String, () -> Void, () -> Void)] = [
+            ("dictation", { state.pipeline.startRecording() }, { state.pipeline.finishRecording() }),
+            ("journal", { state.pipeline.startJournal() }, { state.pipeline.finishJournal() }),
+            ("assistant", { state.pipeline.startAssistant() }, { state.pipeline.finishAssistant() }),
+        ]
+        for (name, press, release) in starts {
+            press()
+            release()
+            guard case .failed(let message) = state.pipeline.state else { fail("\(name) wasn't refused: \(state.pipeline.state)") }
+            ScreenshotWindowCapture.settle(seconds: 0.3)
+            guard manager.parakeetStates["parakeet-ultra"] == .notDownloaded,
+                  manager.llmStates[state.settings.llmModelID] == .notDownloaded
+            else { fail("\(name) started a download") }
+            guard settingsWindow() != nil else { fail("\(name) didn't open Settings") }
+            NSLog("[Screenshot] \(name) refused: \(message)")
+        }
+        guard let out = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
+        // Async, not `settle`: the HUD follows state through main-actor tasks,
+        // which can't run while this function holds the main actor.
+        Task { @MainActor in
+            for style in HUDStyle.allCases {
+                state.settings.hudStyle = style
+                try? await Task.sleep(for: .seconds(0.4))   // a new press replaces the last message
+                state.pipeline.startRecording()
+                try? await Task.sleep(for: .seconds(1))
+                guard let panel = NSApp.windows.first(where: { $0 is IslandPanel }) else { fail("no HUD panel") }
+                let path = out.replacingOccurrences(of: ".png", with: "-\(style.rawValue).png")
+                if !ScreenshotWindowCapture.captureFrame(panel, to: path) { fail("couldn't capture \(style.rawValue)") }
+            }
+            guard let window = settingsWindow() else { fail("no settings window") }
+            write(window)
+        }
     }
 
     /// Settings → Models with a setup that differs from the recommendation

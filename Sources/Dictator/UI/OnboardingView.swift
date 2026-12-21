@@ -25,6 +25,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         self.onFinished = onFinished
     }
 
+    var isVisible: Bool { window?.isVisible == true }
+
     /// Bring the wizard to the front. Re-uses the same NSWindow across calls
     /// so a re-open from the menu bar lands on the same window state.
     func show() {
@@ -85,6 +87,7 @@ private enum OnboardingStep: Int, CaseIterable {
         switch ScreenshotMode.shot {
         case "languages": return .languages
         case "models-step": return .models
+        case "models-rerun": return .models
         case "ready-step": return .ready
         default: return .welcome
         }
@@ -211,12 +214,20 @@ private struct OnboardingView: View {
         }
     }
 
-    /// What the Models step is showing: the user's own picks after "Choose
-    /// myself", else the recommendation.
+    /// What the footer's button would set up: the user's own picks after
+    /// "Choose myself", else the recommendation. Re-running setup on a Mac
+    /// that already works keeps its models unless something's wrong with
+    /// them, so clicking through never swaps anything.
     private var modelPicks: (speech: SetupRecommendation.Speech, formatting: SetupRecommendation.Formatting) {
         let rec = SetupApply.recommendation(for: state.settings)
-        guard modelsChoosing else { return (rec.speech, rec.formatting) }
-        return (SetupApply.current(state.settings) ?? rec.speech, SetupApply.current(state.settings))
+        let speech: SetupRecommendation.Speech = SetupApply.current(state.settings) ?? rec.speech
+        let formatting: SetupRecommendation.Formatting = SetupApply.current(state.settings)
+        if modelsChoosing { return (speech, formatting) }
+        guard state.settings.hasCompletedOnboarding else { return (rec.speech, rec.formatting) }
+        let issues = SetupApply.issues(state.settings, rec)
+        let speechFine = issues.speech == nil && !SetupApply.isIdle(SetupApply.state(speech, manager))
+        let formattingFine = issues.formatting == nil && !SetupApply.isIdle(SetupApply.state(formatting, manager))
+        return (speechFine ? speech : rec.speech, formattingFine ? formatting : rec.formatting)
     }
 
     private var modelsRemainingMB: Int {

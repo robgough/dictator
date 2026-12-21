@@ -305,7 +305,8 @@ final class Pipeline {
     private func speechModelMissing() -> Bool {
         guard let problem = ModelManager.shared.speechModelProblem(settings) else { return false }
         fail(problem.message)
-        if !problem.isDownloading {
+        // Setup has its own download button for it.
+        if !problem.isDownloading, !AppState.shared.isOnboardingVisible {
             SettingsWindowController.shared.model.section = .models
             SettingsWindowController.shared.show()
         }

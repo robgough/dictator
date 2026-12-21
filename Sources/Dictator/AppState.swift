@@ -201,6 +201,8 @@ final class AppState {
         }
     }
 
+    var isOnboardingVisible: Bool { onboardingController?.isVisible == true }
+
     /// Show the first-run wizard. Called automatically at launch when the
     /// user hasn't completed onboarding yet, and from the menu bar's
     /// "Setup…" entry on demand. The flag is flipped to true regardless of

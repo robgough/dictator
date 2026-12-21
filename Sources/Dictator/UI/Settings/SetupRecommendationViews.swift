@@ -154,6 +154,22 @@ enum SetupApply {
 
     static func isReady(_ state: ModelDownloadState) -> Bool { state == .ready }
 
+    /// What's actually wrong with the current models, if anything. Merely
+    /// differing from the recommendation isn't.
+    static func issues(_ settings: DictatorSettings, _ rec: SetupRecommendation) -> (speech: String?, formatting: String?) {
+        let speech: SetupRecommendation.Speech? = current(settings)   // nil on Cohere, a Debug choice
+        let formatting: SetupRecommendation.Formatting = current(settings)
+        return (
+            speech.flatMap { $0 == rec.speech ? nil
+                : SetupRecommendation.speechIssue(current: $0, languages: settings.dictationLanguages) },
+            formatting == rec.formatting ? nil
+                : SetupRecommendation.formattingIssue(current: formatting, speech: speech ?? rec.speech,
+                                                      languages: settings.dictationLanguages,
+                                                      memoryTier: SystemMemory.tier,
+                                                      memoryLabel: SystemMemory.totalGBLabel)
+        )
+    }
+
     /// Not on disk and not already coming.
     static func isIdle(_ state: ModelDownloadState) -> Bool { !isReady(state) && progress(state) == nil }
 
@@ -281,15 +297,7 @@ struct SetupRecommendationSection: View {
         let rec = SetupApply.recommendation(for: settings)
         let currentSpeech: SetupRecommendation.Speech? = SetupApply.current(settings)   // nil on Cohere, a Debug choice
         let currentFormatting: SetupRecommendation.Formatting = SetupApply.current(settings)
-        let speechIssue = currentSpeech.flatMap { cur in
-            cur == rec.speech ? nil : SetupRecommendation.speechIssue(current: cur, languages: settings.dictationLanguages)
-        }
-        let formattingIssue: String? = currentFormatting == rec.formatting ? nil
-            : SetupRecommendation.formattingIssue(current: currentFormatting,
-                                                  speech: currentSpeech ?? rec.speech,
-                                                  languages: settings.dictationLanguages,
-                                                  memoryTier: SystemMemory.tier,
-                                                  memoryLabel: SystemMemory.totalGBLabel)
+        let (speechIssue, formattingIssue) = SetupApply.issues(settings, rec)
         if speechIssue != nil || formattingIssue != nil, settings.dismissedSetupRecommendation != rec.signature {
             Section {
                 if let speechIssue, let currentSpeech {
