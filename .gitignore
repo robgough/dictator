@@ -49,3 +49,6 @@ scratch/
 # Neither is meant to be shared across the team.
 .claude/
 .playwright-mcp/
+
+# Downloaded test audio (testdata/ holds only manifests and fetch scripts).
+testdata/audio/
