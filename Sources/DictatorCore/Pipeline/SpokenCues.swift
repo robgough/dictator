@@ -208,13 +208,8 @@ enum SpokenCues {
         // the leading optional takes it in, so "doing? Question mark." is one.
         s = s.replacing(/(?:\?[ \t]+)?\bquestion[ \t]+mark\b/.ignoresCase(), with: "?")
         s = s.replacing(/(?:![ \t]+)?\bexclamation[ \t]+(?:mark|point)\b/.ignoresCase(), with: "!")
-        // Pairs first: the rules below are for an opener or closer on its own.
         s = applyBracketPairs(to: s, roundBrackets: roundBrackets)
-        // Brackets and quotes. "open paren" / "open parenthesis" both work.
-        // Openers swallow the space after them and closers the space before,
-        // or "open paren maybe close paren" comes out as "( maybe )".
-        s = s.replacing(/\bopen[ \t]+paren(?:thesis)?\b[ \t]*/.ignoresCase(), with: "(")
-        s = s.replacing(/[ \t]*\bclose[ \t]+paren(?:thesis)?\b/.ignoresCase(), with: ")")
+        s = applyLoneBrackets(to: s, roundBrackets: roundBrackets)
         // Typographic curly quotes — what people actually want when they
         // dictate quoted speech.
         s = s.replacing(/\bopen[ \t]+quote\b[ \t]*/.ignoresCase(), with: "\u{201C}")
@@ -230,18 +225,6 @@ enum SpokenCues {
         // letter sitting in front of the em-dash.
         s = s.replacing(/\b(?:em|m)[ \t-]+dash\b/.ignoresCase(), with: "\u{2014}")  // —
         s = s.replacing(/\b(?:en|n)[ \t-]+dash\b/.ignoresCase(), with: "\u{2013}")  // –
-        // Brackets and braces. Which a plain "bracket" means depends on the
-        // region (`Options.roundBrackets`); "open brace" is always { }.
-        s = s.replacing(/\bopen[ \t]+square[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "[")
-        s = s.replacing(/[ \t]*\bclose[ \t]+square[ \t]+bracket\b/.ignoresCase(), with: "]")
-        s = s.replacing(/\bopen[ \t]+curly[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "{")
-        s = s.replacing(/[ \t]*\bclose[ \t]+curly[ \t]+bracket\b/.ignoresCase(), with: "}")
-        s = s.replacing(/\bopen[ \t]+round[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "(")
-        s = s.replacing(/[ \t]*\bclose[ \t]+round[ \t]+bracket\b/.ignoresCase(), with: ")")
-        s = s.replacing(/\bopen[ \t]+bracket\b[ \t]*/.ignoresCase(), with: roundBrackets ? "(" : "[")
-        s = s.replacing(/[ \t]*\bclose[ \t]+bracket\b/.ignoresCase(), with: roundBrackets ? ")" : "]")
-        s = s.replacing(/\bopen[ \t]+(?:curly[ \t]+)?brace\b[ \t]*/.ignoresCase(), with: "{")
-        s = s.replacing(/[ \t]*\bclose[ \t]+(?:curly[ \t]+)?brace\b/.ignoresCase(), with: "}")
         // Symbol-name cues. The "sign" / "symbol" qualifier is what makes
         // these safe — "at", "hash", "pound", "dollar" are all common
         // English words otherwise.
@@ -324,6 +307,53 @@ enum SpokenCues {
 
             let gap = before.isEmpty || before.last?.isWhitespace == true || "([{".contains(before.last!) ? "" : " "
             s = before + gap + marks.0 + content + marks.1 + stop + s[match.range.upperBound...]
+        }
+        return s
+    }
+
+    nonisolated(unsafe) private static let loneBracketRegex: Regex<AnyRegexOutput>? = {
+        try? Regex("\\b(open|close)[ \\t]+(?:(square|curly|round)[ \\t]+)?(bracket|brace|paren(?:thesis)?)\\b").ignoresCase()
+    }()
+
+    /// Words that make the cue after them a thing being talked about.
+    nonisolated(unsafe) private static let mentionLeadRegex: Regex<AnyRegexOutput>? = {
+        try? Regex("\\b(?:say|says|said|saying|try|tried|trying|use|used|using|call|called|mean|means|meant|like|word|words|phrase|or|and)[ \\t,:]*$").ignoresCase()
+    }()
+
+    /// An opener or closer with no partner: "I tried open paren as well" is
+    /// talking about it, and turning it into a stray "(" loses the words (the
+    /// formatter then drops the mark). It's only a request where a lone mark
+    /// makes sense: as the first or last thing said, for someone typing the
+    /// two halves in separate dictations.
+    private static func applyLoneBrackets(to text: String, roundBrackets: Bool) -> String {
+        guard let regex = loneBracketRegex else { return text }
+        // Native storage, so `text`'s indices stay good in the edited copy.
+        var text = text
+        text.makeContiguousUTF8()
+        var s = text
+        for match in text.matches(of: regex).reversed() {
+            let edge = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,;:"))
+            let before = text[..<match.range.lowerBound], after = text[match.range.upperBound...]
+            let first = before.trimmingCharacters(in: edge).isEmpty
+            let last = after.trimmingCharacters(in: edge).isEmpty
+            guard first || last, !(mentionLeadRegex.map { before.contains($0) } ?? false) else { continue }
+
+            let noun = match.output[3].substring?.lowercased() ?? ""
+            let shape = match.output[2].substring?.lowercased()
+                ?? (noun == "brace" ? "curly" : noun.hasPrefix("paren") || roundBrackets ? "round" : "square")
+            let marks = shape == "round" ? ("(", ")") : shape == "curly" ? ("{", "}") : ("[", "]")
+            var range = match.range
+            if match.output[1].substring?.lowercased() == "open" {
+                // Swallow the space after, and the stop a pause leaves.
+                if last { range = range.lowerBound..<s.endIndex }
+                else { while let c = s[range.upperBound...].first, " \t.,;:".contains(c) { range = range.lowerBound..<s.index(after: range.upperBound) } }
+                s.replaceSubrange(range, with: marks.0)
+            } else {
+                while range.lowerBound > s.startIndex, " \t,".contains(s[s.index(before: range.lowerBound)]) {
+                    range = s.index(before: range.lowerBound)..<range.upperBound
+                }
+                s.replaceSubrange(range, with: marks.1)
+            }
         }
         return s
     }
