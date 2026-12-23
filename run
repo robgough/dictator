@@ -49,6 +49,14 @@ for target in "${targets[@]}"; do
         exit 1
     fi
 
+    # The install step runs before Xcode finishes the app, so check the GPU
+    # library that landed belongs to this build: a stale one crashes MLX.
+    lib="Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
+    if ! cmp -s ".derivedData/Build/Products/Debug/$name.app/$lib" "$app/$lib"; then
+        echo "✘ $app has a different MLX GPU library from the one just built" >&2
+        exit 1
+    fi
+
     # A build that "succeeds" but leaves an unsigned or ad-hoc copy is the one
     # that silently loses the Mic / Accessibility grants, so check it.
     if ! codesign --verify --deep --strict "$app" 2>/dev/null; then

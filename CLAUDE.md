@@ -39,8 +39,9 @@ When any of the three is unset, the build falls back to ad-hoc (still works, but
 
 Pin local builds to the **Developer ID Application** cert (the one releases are signed with), not the Apple Development cert. TCC keys a grant to the app's code-signing requirement, which includes the certificate's name; a local build signed differently from the Sparkle-installed release looks granted in System Settings but fails `AXIsProcessTrusted()` and prompts on every paste. With the release cert, grants survive switching between local and released builds. If a grant does go stale: `tccutil reset Accessibility net.robgough.Dictator` (and `ScreenCapture`), relaunch, grant once.
 
-The post-build phase ditto-copies the built `.app` to `~/Applications/Dictator.app` and re-signs it with the same identity. Two non-obvious reasons:
+The post-build phase ditto-copies the built `.app` to `~/Applications/Dictator.app` and re-signs it with the same identity. Three non-obvious reasons:
 - `cp -R` doesn't preserve code-signature metadata; `ditto` does.
+- The script also runs before Xcode copies the packages' resource bundles into the app, so it copies those itself. Without that the installed app had the previous build's MLX `default.metallib`, and the first long prompt after an MLX upgrade crashed it. `./run` checks the library matches. After any MLX change, test the installed app with a full-length prompt; short ones don't reach the same GPU code.
 - xcodegen's `postBuildScripts` run *before* Xcode's `CodeSign` phase, so the ditto'd copy is unsigned at that moment and needs an explicit `codesign` invocation.
 
 ## Release notes (CHANGELOG.md / CHANGELOG-iOS.md / CHANGELOG-Meetings.md)

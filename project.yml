@@ -159,6 +159,16 @@ targets:
           # `ditto` preserves bundle metadata. `cp -R` doesn't.
           ditto "$BUILT_PRODUCTS_DIR/${PRODUCT_NAME}.app" "$DEST"
 
+          # Xcode copies the packages' resource bundles into the app AFTER this
+          # script, so the copy above has the last build's (or none, on a clean
+          # build). New MLX code with an old default.metallib crashes on the
+          # first long prompt, so take them from where the packages built them.
+          for bundle in "$BUILT_PRODUCTS_DIR"/*.bundle; do
+              [ -d "$bundle" ] || continue
+              rm -rf "$DEST/Contents/Resources/$(basename "$bundle")"
+              ditto "$bundle" "$DEST/Contents/Resources/$(basename "$bundle")"
+          done
+
           # ExtractAppIntentsMetadata is one of the Apple-internal build
           # phases that runs AFTER this script, so on the very first clean
           # build BUILT_PRODUCTS_DIR doesn't yet have Metadata.appintents
@@ -382,6 +392,16 @@ targets:
           rm -rf "$DEST"
           # `ditto` preserves bundle metadata. `cp -R` doesn't.
           ditto "$BUILT_PRODUCTS_DIR/${PRODUCT_NAME}.app" "$DEST"
+
+          # Xcode copies the packages' resource bundles into the app AFTER this
+          # script, so the copy above has the last build's (or none, on a clean
+          # build). New MLX code with an old default.metallib crashes on the
+          # first long prompt, so take them from where the packages built them.
+          for bundle in "$BUILT_PRODUCTS_DIR"/*.bundle; do
+              [ -d "$bundle" ] || continue
+              rm -rf "$DEST/Contents/Resources/$(basename "$bundle")"
+              ditto "$bundle" "$DEST/Contents/Resources/$(basename "$bundle")"
+          done
 
           # ExtractAppIntentsMetadata is one of the Apple-internal build
           # phases that runs AFTER this script, so on the very first clean
