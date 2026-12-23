@@ -1580,6 +1580,15 @@ final class Pipeline {
             inFlight.passRejections.append("the model returned nothing")
             return nil
         }
+        // Small models tidy away brackets the user asked for out loud.
+        if pass.kind != .translate, pass.kind != .custom {
+            guard let restored = BracketKeeper.restore(input: text, output: candidate) else {
+                NSLog("[Dictator] Pass '%@' dropped brackets that couldn't be put back — reverted.", pass.name)
+                inFlight.passRejections.append("it dropped your brackets")
+                return nil
+            }
+            candidate = restored
+        }
         let inputWords = Self.wordSequence(text).count
         guard Self.passesGate(pass, input: text, output: candidate) else {
             NSLog("[Dictator] Pass '%@' failed its '%@' gate (%d words in) — reverted.",

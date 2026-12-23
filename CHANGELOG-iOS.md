@@ -17,6 +17,7 @@ listing — keep entries as plain bullet lines.
 
 ## Unreleased
 
+- Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.
 - Choosing your languages now groups them by how well Parakeet hears them, with flags and each language's own name, and asks which one you mostly use when you pick more than one, so short dictations get that language's spoken punctuation. Norwegian and Catalan are no longer offered, as Parakeet writes them as another language; if you'd chosen one it stays chosen.
 - French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".

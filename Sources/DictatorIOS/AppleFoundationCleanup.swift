@@ -149,6 +149,13 @@ enum AppleFoundationCleanup {
             throw CleanupError.validationFailed
         }
 
+        // Brackets the user asked for out loud, which the model may tidy away.
+        guard let bracketed = BracketKeeper.restore(input: text, output: cleaned) else {
+            NSLog("[DictatorIOS] Tidy dropped brackets that couldn't be put back — reverting")
+            throw CleanupError.validationFailed
+        }
+        cleaned = bracketed
+
         // Length sanity check. Cleanup removes filler — the output
         // should be equal to or shorter than the input, with a small
         // allowance for things like inserted apostrophes. Anything

@@ -31,6 +31,10 @@ enum SpokenCues {
         /// the sentence. Set only when such a pass will run (or has run and
         /// been accepted); otherwise the guard heuristics decide.
         var deferAmbiguous: Bool = false
+        /// What a plain "open bracket" types: ( ) where "brackets" means the
+        /// round ones, as in British English, [ ] elsewhere. "Square bracket"
+        /// is [ ] everywhere.
+        var roundBrackets: Bool = SpokenCues.regionSaysRoundBrackets
 
         static let all = Options()
         static let none = Options(
@@ -61,7 +65,10 @@ enum SpokenCues {
         // Named cue phrases ("a question mark") come out before anything runs
         // and go back in at the end — see "Named cues" below.
         var liftedCues: [String] = []
-        if options.punctuation { s = protectNamedCues(in: s, into: &liftedCues) }
+        if options.punctuation {
+            s = protectNamedBrackets(in: s, into: &liftedCues)
+            s = protectNamedCues(in: s, into: &liftedCues)
+        }
         if options.punctuation, let spoken = language,
            let cueLanguage = cueLanguage(for: text, spoken: spoken, among: options.languages,
                                               primary: options.primaryLanguage) {
@@ -70,7 +77,7 @@ enum SpokenCues {
                 s = applyLocalisedCues(to: s, language: companion, deferAmbiguous: options.deferAmbiguous, lifted: &liftedCues)
             }
         }
-        if options.punctuation { s = applyMultiWordPunctuation(to: s) }
+        if options.punctuation { s = applyMultiWordPunctuation(to: s, roundBrackets: options.roundBrackets) }
         if options.times       { s = applyTimes(to: s) }
         if options.numbers     { s = applyArithmetic(to: s) }
         if options.numbers     { s = applyMultiplier(to: s) }
@@ -117,8 +124,9 @@ enum SpokenCues {
     // "the em —". Anything left in the text is reachable by a later pass, so
     // the protected phrase has to be somewhere no pattern can see it.
     //
-    // Plurals need no handling: "question marks" already fails the trailing
-    // `\b` in every pattern below. Line and paragraph breaks are deliberately
+    // Most plurals need no handling: "question marks" already fails the
+    // trailing `\b` in every pattern below. Brackets do, because people ask for
+    // a pair as "open brackets … close brackets". Line and paragraph breaks are deliberately
     // NOT protected — "start a new paragraph" is as likely to be the request as
     // the mention, and losing the cue there is worse than the occasional
     // literal. Covered by `scratch/cue-mention-check`.
@@ -140,8 +148,8 @@ enum SpokenCues {
         "full[ \\t]+stop",
         "(?:em|m)[ \\t-]+dash",
         "(?:en|n)[ \\t-]+dash",
-        "open[ \\t]+(?:square[ \\t]+)?bracket",
-        "close[ \\t]+(?:square[ \\t]+)?bracket",
+        "open[ \\t]+(?:(?:square|curly|round)[ \\t]+)?brackets?",
+        "close[ \\t]+(?:(?:square|curly|round)[ \\t]+)?brackets?",
         "open[ \\t]+(?:curly[ \\t]+)?brace",
         "close[ \\t]+(?:curly[ \\t]+)?brace",
         "at[ \\t]+(?:sign|symbol)",
@@ -186,7 +194,7 @@ enum SpokenCues {
         return s
     }
 
-    private static func applyMultiWordPunctuation(to text: String) -> String {
+    private static func applyMultiWordPunctuation(to text: String, roundBrackets: Bool) -> String {
         var s = text
         // Line/paragraph breaks. "new paragraph" is two newlines, "new line"
         // / "newline" is one. The literal newline characters land in the
@@ -196,8 +204,12 @@ enum SpokenCues {
         s = s.replacing(/\b(?:newline|new[ \t]+line)\b/.ignoresCase(), with: "\n")
         // Question / exclamation. Both have multi-word variants — single-word
         // "mark" or "point" is too ambiguous to substitute alone.
-        s = s.replacing(/\bquestion[ \t]+mark\b/.ignoresCase(), with: "?")
-        s = s.replacing(/\bexclamation[ \t]+(?:mark|point)\b/.ignoresCase(), with: "!")
+        // The transcript often has the mark already, from the speaker's tone;
+        // the leading optional takes it in, so "doing? Question mark." is one.
+        s = s.replacing(/(?:\?[ \t]+)?\bquestion[ \t]+mark\b/.ignoresCase(), with: "?")
+        s = s.replacing(/(?:![ \t]+)?\bexclamation[ \t]+(?:mark|point)\b/.ignoresCase(), with: "!")
+        // Pairs first: the rules below are for an opener or closer on its own.
+        s = applyBracketPairs(to: s, roundBrackets: roundBrackets)
         // Brackets and quotes. "open paren" / "open parenthesis" both work.
         // Openers swallow the space after them and closers the space before,
         // or "open paren maybe close paren" comes out as "( maybe )".
@@ -218,11 +230,16 @@ enum SpokenCues {
         // letter sitting in front of the em-dash.
         s = s.replacing(/\b(?:em|m)[ \t-]+dash\b/.ignoresCase(), with: "\u{2014}")  // —
         s = s.replacing(/\b(?:en|n)[ \t-]+dash\b/.ignoresCase(), with: "\u{2013}")  // –
-        // Bracket / brace pairs. "open bracket" defaults to [ ] (square)
-        // and "open brace" to { } (curly) — { } is the more common
-        // alternative when people mean parens they say "paren".
-        s = s.replacing(/\bopen[ \t]+(?:square[ \t]+)?bracket\b[ \t]*/.ignoresCase(), with: "[")
-        s = s.replacing(/[ \t]*\bclose[ \t]+(?:square[ \t]+)?bracket\b/.ignoresCase(), with: "]")
+        // Brackets and braces. Which a plain "bracket" means depends on the
+        // region (`Options.roundBrackets`); "open brace" is always { }.
+        s = s.replacing(/\bopen[ \t]+square[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "[")
+        s = s.replacing(/[ \t]*\bclose[ \t]+square[ \t]+bracket\b/.ignoresCase(), with: "]")
+        s = s.replacing(/\bopen[ \t]+curly[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "{")
+        s = s.replacing(/[ \t]*\bclose[ \t]+curly[ \t]+bracket\b/.ignoresCase(), with: "}")
+        s = s.replacing(/\bopen[ \t]+round[ \t]+bracket\b[ \t]*/.ignoresCase(), with: "(")
+        s = s.replacing(/[ \t]*\bclose[ \t]+round[ \t]+bracket\b/.ignoresCase(), with: ")")
+        s = s.replacing(/\bopen[ \t]+bracket\b[ \t]*/.ignoresCase(), with: roundBrackets ? "(" : "[")
+        s = s.replacing(/[ \t]*\bclose[ \t]+bracket\b/.ignoresCase(), with: roundBrackets ? ")" : "]")
         s = s.replacing(/\bopen[ \t]+(?:curly[ \t]+)?brace\b[ \t]*/.ignoresCase(), with: "{")
         s = s.replacing(/[ \t]*\bclose[ \t]+(?:curly[ \t]+)?brace\b/.ignoresCase(), with: "}")
         // Symbol-name cues. The "sign" / "symbol" qualifier is what makes
@@ -238,6 +255,91 @@ enum SpokenCues {
         s = s.replacing(/\betcetera\b\.?/.ignoresCase(), with: "etc.")
         s = s.replacing(/\bet[ \t]+cetera\b\.?/.ignoresCase(), with: "etc.")
         return s
+    }
+
+    // MARK: - Bracket pairs
+    //
+    // "Open brackets. How are you doing? Close bracket." — how a real pair
+    // arrives. People say the plural, and the pause around each cue makes the
+    // speech model end a sentence there, so replacing the words alone left
+    // "(. How are you doing?).". Seeing both ends at once is what makes the
+    // looser forms safe: an unpaired "open brackets" is as likely to be prose
+    // ("there are open brackets in that file") and stays as words.
+
+    /// Regions whose English calls ( ) "brackets".
+    static let regionSaysRoundBrackets: Bool = {
+        let regions: Set<String> = ["GB", "IE", "AU", "NZ", "ZA", "IN", "IM", "JE", "GG"]
+        return regions.contains(Locale.current.region?.identifier ?? "")
+    }()
+
+    /// The noun after "open"/"close". "Paren" is often heard as "parent",
+    /// which is an ordinary word, so that needs the pause's punctuation after it.
+    private static let bracketNoun =
+        "(?:(square|curly|round)[ \\t]+)?(brackets?|braces?|paren(?:s|thes[ie]s)?|parents?(?=[.,;:?!]|[ \\t]*$))"
+
+    nonisolated(unsafe) private static let bracketPairRegex: Regex<AnyRegexOutput>? = {
+        // Content can't contain another opener, so the innermost pair matches
+        // first; `applyBracketPairs` goes round again for the outer one.
+        let open = "\\bopen[ \\t]+\(bracketNoun)\\b"
+        let close = "\\bclosed?[ \\t]+(?:and[ \\t]+)?\(bracketNoun)\\b"
+        return try? Regex("(?s)[ \\t]*(?:\\b(?:um|uh|er|erm)\\b,?[ \\t]+)?\(open)(?:[.,;:]?[ \\t]+)?"
+                          + "((?:(?!\\bopen[ \\t]+\(bracketNoun)\\b).){0,400}?)[ \\t]*\(close)(\\.?)").ignoresCase()
+    }()
+
+    private static func applyBracketPairs(to text: String, roundBrackets: Bool) -> String {
+        guard let regex = bracketPairRegex else { return text }
+        func kind(_ qualifier: Substring?, _ noun: Substring?) -> String? {
+            if let qualifier { return qualifier.lowercased() }
+            let noun = (noun ?? "").lowercased()
+            return noun.hasPrefix("brace") ? "curly" : noun.hasPrefix("par") ? "round" : nil
+        }
+        var s = text
+        for _ in 0..<4 {   // nesting depth; also bounds the loop
+            guard let match = s.matches(of: regex).first(where: { m in
+                let a = kind(m.output[1].substring, m.output[2].substring)
+                let b = kind(m.output[6].substring, m.output[7].substring)
+                return a == nil || b == nil || a == b
+            }) else { break }
+            let out = match.output
+            let shape = kind(out[1].substring, out[2].substring) ?? kind(out[6].substring, out[7].substring)
+                ?? (roundBrackets ? "round" : "square")
+            let marks = shape == "round" ? ("(", ")") : shape == "curly" ? ("{", "}") : ("[", "]")
+
+            var before = String(s[..<match.range.lowerBound])
+            while let last = before.last, ",;:".contains(last) { before.removeLast() }
+            let ownSentence = before.last.map { ".?!\n".contains($0) } ?? true
+
+            // Groups: 1–2 opener, 3 content, 4–5 inside its lookahead, 6–7
+            // closer, 8 the stop after it.
+            var content = String(out[3].substring ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " \t,;:"))
+            // A pause's full stop: always wrong after ? or !, and mid-sentence.
+            if content.hasSuffix("."), !content.hasSuffix("..") {
+                let rest = content.dropLast()
+                if !ownSentence || rest.last == "?" || rest.last == "!" { content = String(rest) }
+            }
+            // The stop after the closer ends the sentence the pair sits in.
+            // A pair that is its own sentence keeps it only if it has none inside.
+            var stop = String(out[8].substring ?? "")
+            if ownSentence, let last = content.last, ".?!".contains(last) { stop = "" }
+
+            let gap = before.isEmpty || before.last?.isWhitespace == true || "([{".contains(before.last!) ? "" : " "
+            s = before + gap + marks.0 + content + marks.1 + stop + s[match.range.upperBound...]
+        }
+        return s
+    }
+
+    nonisolated(unsafe) private static let namedBracketsRegex: Regex<AnyRegexOutput>? = {
+        try? Regex("\\bopen[ \\t]+\(bracketNoun)\\b,?[ \\t]+(?:and|or)[ \\t]+(?:then[ \\t]+)?closed?[ \\t]+\(bracketNoun)\\b").ignoresCase()
+    }()
+
+    /// "I said open brackets and close brackets": naming the pair, not asking
+    /// for one with "and" inside it.
+    private static func protectNamedBrackets(in text: String, into lifted: inout [String]) -> String {
+        guard let regex = namedBracketsRegex else { return text }
+        return text.replacing(regex) { match in
+            lifted.append(String(match.output[0].substring ?? ""))
+            return placeholder(lifted.count - 1)
+        }
     }
 
     // MARK: - Arithmetic

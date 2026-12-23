@@ -13,6 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.
 - Dictating before the speech model has downloaded now tells you so, and shows where to get it, instead of starting a large download in the middle of a dictation. If only the formatting model is missing, you get your plain transcript.
 - Setup now recommends speech and formatting models for the languages you chose and your Mac's memory, says why, downloads them from the same screen, and lets you choose your own instead. Settings → Models shows the same recommendation when your setup differs, with what each change costs; nothing downloads until you click Switch.
 - Choosing your languages, in setup and in Settings, now groups them by how well your speech model hears them, with flags and each language's own name, and asks which one you mostly use when you pick more than one, so short dictations get that language's spoken punctuation. Languages your speech model can't hear, including Norwegian and Catalan on Parakeet, are no longer offered; any you'd already chosen stay chosen.
