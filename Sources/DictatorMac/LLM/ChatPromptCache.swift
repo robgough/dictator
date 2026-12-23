@@ -40,6 +40,10 @@ import MLXLMCommon
 final class ChatPromptCache: @unchecked Sendable {
     /// Cache state holding exactly `tokens`.
     private var baseline: [KVCache]?
+    /// What the model wants alongside `baseline` to carry on from it. Qwen
+    /// 3.5's vision models keep their position offset here and, since
+    /// mlx-swift-lm 3.33, throw when handed a warm cache without it.
+    private var state: LMOutput.State?
     /// The prompt tokens `baseline` represents.
     private var tokens: [Int] = []
     /// What this cache belongs to. Anything else invalidates it.
@@ -72,6 +76,7 @@ final class ChatPromptCache: @unchecked Sendable {
     /// cached state is meaningless against different weights.
     func reset() {
         baseline = nil
+        state = nil
         tokens = []
         ownerKey = nil
     }
@@ -82,6 +87,8 @@ final class ChatPromptCache: @unchecked Sendable {
     /// The cache is a throwaway — the caller generates into it and discards it.
     struct Prepared {
         let cache: [KVCache]
+        /// Goes to the generating iterator with `cache`.
+        let state: LMOutput.State?
         /// Tokens actually prefilled this round. The rest of the prompt came
         /// out of the baseline, which is the entire point of this type.
         let prefilled: Int
@@ -120,14 +127,22 @@ final class ChatPromptCache: @unchecked Sendable {
             && Array(head.prefix(tokens.count)) == tokens
 
         let base: [KVCache]
+        var baseState: LMOutput.State?
         let delta: [Int]
         if reusable, let existing = baseline {
             base = existing
+            baseState = state
             delta = Array(head.dropFirst(tokens.count))
         } else {
-            base = model.newCache(parameters: parameters)
+            base = try model.newCache(parameters: parameters)
             delta = head
         }
+
+        // Forget the baseline until the prefill lands: it extends `base` in
+        // place, so one that throws partway leaves it matching no prompt.
+        baseline = nil
+        state = nil
+        tokens = []
 
         // Constructing a TokenIterator IS the prefill, so this extends the
         // baseline to hold exactly `head`. Its sampled token is discarded — one
@@ -135,23 +150,25 @@ final class ChatPromptCache: @unchecked Sendable {
         var seconds: TimeInterval = 0
         if !delta.isEmpty {
             let start = Date.timeIntervalSinceReferenceDate
-            _ = try TokenIterator(
+            baseState = try TokenIterator(
                 input: LMInput(tokens: MLXArray(delta)),
-                model: model, cache: base, parameters: parameters)
+                model: model, cache: base, state: baseState, parameters: parameters).state
             seconds = Date.timeIntervalSinceReferenceDate - start
         }
 
         if head.count <= Self.maxCachedTokens {
             baseline = base
+            state = baseState
             tokens = head
         } else {
             // Too big to keep. This round still benefits from the prefill we
             // just did; the next one starts fresh.
             baseline = nil
+            state = nil
             tokens = []
         }
 
         return Prepared(
-            cache: base.map { $0.copy() }, prefilled: delta.count, seconds: seconds)
+            cache: base.map { $0.copy() }, state: baseState, prefilled: delta.count, seconds: seconds)
     }
 }

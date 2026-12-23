@@ -312,7 +312,7 @@ enum SpokenCues {
     }
 
     nonisolated(unsafe) private static let loneBracketRegex: Regex<AnyRegexOutput>? = {
-        try? Regex("\\b(open|close)[ \\t]+(?:(square|curly|round)[ \\t]+)?(bracket|brace|paren(?:thesis)?)\\b").ignoresCase()
+        try? Regex("\\b(open|close)[ \\t]+(?:(square|curly|round)[ \\t]+)?(brackets?|braces?|paren(?:thes[ie]s|s)?)\\b").ignoresCase()
     }()
 
     /// Words that make the cue after them a thing being talked about.
@@ -340,7 +340,7 @@ enum SpokenCues {
 
             let noun = match.output[3].substring?.lowercased() ?? ""
             let shape = match.output[2].substring?.lowercased()
-                ?? (noun == "brace" ? "curly" : noun.hasPrefix("paren") || roundBrackets ? "round" : "square")
+                ?? (noun.hasPrefix("brace") ? "curly" : noun.hasPrefix("paren") || roundBrackets ? "round" : "square")
             let marks = shape == "round" ? ("(", ")") : shape == "curly" ? ("{", "}") : ("[", "]")
             var range = match.range
             if match.output[1].substring?.lowercased() == "open" {

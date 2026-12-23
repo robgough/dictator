@@ -61,6 +61,8 @@ struct ChatToolset {
     }
 
     var specs: [ToolSpec] { advertised.map(\.spec) }
+    /// Every tool a call may name: the index invites calls to unadvertised ones.
+    var callableSpecs: [ToolSpec] { (catalogue + advertised).map(\.spec) }
 
     /// Roughly what the tool list costs in the prompt, every round.
     ///

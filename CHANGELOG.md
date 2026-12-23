@@ -13,6 +13,8 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+- The on-device AI models load faster.
+- Mentioning "open paren" or "close bracket" in the middle of a sentence no longer leaves a stray bracket: one without its partner stays as words, unless it is the first or last thing you say.
 - Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.
 - Dictating before the speech model has downloaded now tells you so, and shows where to get it, instead of starting a large download in the middle of a dictation. If only the formatting model is missing, you get your plain transcript.
 - Setup now recommends speech and formatting models for the languages you chose and your Mac's memory, says why, downloads them from the same screen, and lets you choose your own instead. Settings → Models shows the same recommendation when your setup differs, with what each change costs; nothing downloads until you click Switch.

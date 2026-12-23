@@ -243,6 +243,7 @@ final class ChatEngine {
                     engine: engine,
                     messages: wire,
                     tools: toolset.specs,
+                    callable: toolset.callableSpecs,
                     replyID: reply.id,
                     cacheOwner: threadID.uuidString,
                     preemptions: &preemptions
@@ -322,6 +323,7 @@ final class ChatEngine {
         engine: any LLMChatStreaming,
         messages: [ChatWireMessage],
         tools: [ToolSpec],
+        callable: [ToolSpec],
         replyID: UUID,
         cacheOwner: String,
         preemptions: inout Int
@@ -334,6 +336,7 @@ final class ChatEngine {
                 return try await engine.streamChatRound(
                     messages: messages,
                     tools: tools,
+                    callable: callable,
                     maxTokens: Self.replyTokenCap,
                     cacheOwner: cacheOwner
                 ) { [weak self] delta in

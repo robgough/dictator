@@ -14,6 +14,8 @@ keep entries as plain bullet lines.
 
 ## Unreleased
 
+- The on-device AI models load faster.
+- Mentioning "open paren" or "close bracket" in the middle of a sentence no longer leaves a stray bracket: one without its partner stays as words, unless it is the first or last thing you say.
 - Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.
 - French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
 - The Models tab now shows what each model can do: which speech models handle languages other than English, and which note-writing models can write meeting notes and keep other languages untranslated.

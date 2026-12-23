@@ -206,9 +206,14 @@ protocol LLMChatStreaming: AnyObject {
     /// `cacheOwner` identifies the conversation this round belongs to, so
     /// prefill state can be reused across the rounds of a turn and dropped when
     /// the user switches thread. Any stable per-thread string will do.
+    ///
+    /// `tools` goes in the prompt; `callable` is everything a call may name,
+    /// which is more when schemas are deferred (`ChatToolset`). The parser
+    /// drops calls to tools it wasn't told about.
     func streamChatRound(
         messages: [ChatWireMessage],
         tools: [ToolSpec],
+        callable: [ToolSpec],
         maxTokens: Int,
         cacheOwner: String,
         onDelta: @MainActor @escaping (ChatStreamDelta) -> Void

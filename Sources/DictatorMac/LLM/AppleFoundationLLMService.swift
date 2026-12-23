@@ -502,6 +502,7 @@ extension AppleFoundationLLMService: LLMChatStreaming {
     func streamChatRound(
         messages: [ChatWireMessage],
         tools: [ToolSpec],
+        callable: [ToolSpec],
         maxTokens: Int,
         cacheOwner: String,
         onDelta: @MainActor @escaping (ChatStreamDelta) -> Void

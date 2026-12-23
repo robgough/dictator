@@ -722,6 +722,7 @@ extension MLXLLMService: LLMChatStreaming {
     func streamChatRound(
         messages: [ChatWireMessage],
         tools: [ToolSpec],
+        callable: [ToolSpec],
         maxTokens: Int,
         cacheOwner: String,
         onDelta: @MainActor @escaping (ChatStreamDelta) -> Void
@@ -781,6 +782,7 @@ extension MLXLLMService: LLMChatStreaming {
                     messages: wire,
                     images: imageURLs,
                     tools: toolSpecs,
+                    callable: tools.isEmpty ? nil : callable,
                     maxTokens: maxTokens,
                     cache: cache,
                     cacheOwner: cacheOwner,
@@ -844,6 +846,7 @@ extension MLXLLMService: LLMChatStreaming {
         messages: [[String: any Sendable]],
         images: [URL],
         tools: [ToolSpec]?,
+        callable: [ToolSpec]?,
         maxTokens: Int,
         cache: ChatPromptCache,
         cacheOwner: String,
@@ -898,7 +901,8 @@ extension MLXLLMService: LLMChatStreaming {
                     model: ctx.model, parameters: params)
                 let seed = LMInput(tokens: MLXArray([promptTokens[promptTokens.count - 1]]))
                 iterator = try TokenIterator(
-                    input: seed, model: ctx.model, cache: prepared.cache, parameters: params)
+                    input: seed, model: ctx.model, cache: prepared.cache,
+                    state: prepared.state, parameters: params)
                 prefilled = prepared.prefilled
                 prefillSeconds = prepared.seconds
             }
@@ -907,12 +911,13 @@ extension MLXLLMService: LLMChatStreaming {
                 modelConfiguration: ctx.configuration,
                 tokenizer: ctx.tokenizer,
                 iterator: iterator,
-                tools: tools)
+                tools: callable)
 
             var text = ""
             var calls: [ChatWireToolCall] = []
             var completionTokens = 0
             var hitLimit = false
+            var malformedCall = false
             var speed: ChatRoundSpeed?
             for await item in stream {
                 if Task.isCancelled { break }
@@ -928,6 +933,20 @@ extension MLXLLMService: LLMChatStreaming {
                     )
                     calls.append(wireCall)
                     continuation.yield(.toolCall(wireCall))
+                case .rejectedToolCall(let rejected):
+                    // An invented tool still goes to ChatEngine, whose "there
+                    // is no tool called…" is what puts the model right.
+                    if rejected.reason == .undeclaredTool, let name = rejected.toolName {
+                        let wireCall = ChatWireToolCall(name: name, arguments: .object([:]))
+                        calls.append(wireCall)
+                        continuation.yield(.toolCall(wireCall))
+                    } else {
+                        malformedCall = true
+                        NSLog("[Dictator] Chat round dropped a tool call: %@", rejected.reason.rawValue)
+                    }
+                case .reasoning, .steering:
+                    // Thinking is off, and we never steer; neither is reply text.
+                    break
                 case .info(let info):
                     completionTokens = info.generationTokenCount
                     hitLimit = info.stopReason == .length
@@ -945,8 +964,12 @@ extension MLXLLMService: LLMChatStreaming {
                     )
                 }
             }
+            var reply = LLMTextUtilities.cleanChatReply(text)
+            if malformedCall, calls.isEmpty, reply.isEmpty {
+                reply = "_(I tried to use a tool, but the request came out garbled. Please ask again.)_"
+            }
             return ChatRoundResult(
-                text: LLMTextUtilities.cleanChatReply(text),
+                text: reply,
                 toolCalls: calls,
                 promptTokens: promptTokens.count,
                 completionTokens: completionTokens,
