@@ -99,6 +99,16 @@ final class AppState {
         SyncedStorage.migrateFromAppSupport(filename: "conversations.json")
         SyncedStorage.cleanupLegacyBackups()
 
+        // A dictation the last run crashed or quit on goes into history. The
+        // id check covers dying between the history write and the clear.
+        if let lost = UnfinishedDictation.recover() {
+            if !DictationHistory.shared.records.contains(where: { $0.id == lost.id }) {
+                DictationHistory.shared.append(lost)
+                NSLog("[Dictator] Recovered an undelivered dictation into history.")
+            }
+            UnfinishedDictation.clear()
+        }
+
         // Starts the workspace observer that remembers which app a chat reply
         // should be inserted into. From launch, so it has seen the user move
         // around before they ever open the chat window.

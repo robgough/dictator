@@ -538,6 +538,9 @@ final class Pipeline {
         /// The spelled word replaces a selected word, so it's pasted exactly:
         /// the selection's own spaces and punctuation are still around it.
         var spelledReplacesSelection = false
+        /// Shared by the crash-safe copy and the history record, so a recovery
+        /// can tell a dictation that did reach history.
+        let recordID = UUID()
         /// Text surrounding the insertion point in the focused app, captured
         /// at hotkey press (when the mode opts in and AX can read it). Feeds
         /// the formatter pass as read-only terminology/style context. NOT
@@ -1125,6 +1128,11 @@ final class Pipeline {
             fail("No speech detected")
             return
         }
+        // Everything after this can crash (it's GPU code), so the words go to
+        // disk first. Cleared in `finish` and `cancelInFlight`.
+        UnfinishedDictation(id: inFlight.recordID, raw: trimmed, style: currentMode.style.label,
+                            inputDevice: AudioDeviceManager.shared.activeInputDeviceName(),
+                            appBundleID: inFlight.appBundleID).save()
 
         // A word spelled out letter by letter replaces the selected word, or
         // stands alone after "spell…". It skips every pass: there's nothing
@@ -2508,7 +2516,7 @@ final class Pipeline {
         recordEndToEnd(words: UsageStatsStore.wordCount(text))
         // Snapshot the entire dictation into history before flipping to .done.
         let record = DictationRecord(
-            id: UUID(),
+            id: inFlight.recordID,
             timestamp: Date(),
             raw: inFlight.raw,
             style: currentMode.style.label,
@@ -2527,6 +2535,7 @@ final class Pipeline {
             passOutcomes: inFlight.passOutcomes.isEmpty ? nil : inFlight.passOutcomes
         )
         DictationHistory.shared.append(record)
+        UnfinishedDictation.clear()
         UsageStatsStore.shared.record(
             mode: .dictation,
             wordsIn: UsageStatsStore.wordCount(inFlight.raw),
@@ -2780,6 +2789,7 @@ final class Pipeline {
         tearDownInterim()
         inFlightTask?.cancel()
         inFlightTask = nil
+        UnfinishedDictation.clear()
         inFlightAssistant = nil
         nextAssistantIsContinuation = false
         pendingNote = nil
