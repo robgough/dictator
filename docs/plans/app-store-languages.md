@@ -14,8 +14,8 @@ screens, not dictation.
     Pick the languages you speak and Dictator shows how well each one works.
 
     Best results: English, German, Spanish, French, Italian, Portuguese, Russian and Ukrainian.
-    Supported: Dutch, Polish, Czech, Slovak, Croatian, Romanian, Bulgarian and Finnish.
-    Results vary: Swedish, Danish, Hungarian, Slovenian and Greek. Depends on your accent and how you speak. It's free, so try it and see.
+    Supported: Dutch, Polish, Czech, Slovak, Croatian and Bulgarian.
+    Results vary: Finnish, Romanian, Swedish, Danish, Hungarian, Slovenian and Greek. Depends on your accent and how you speak. It's free, so try it and see.
 
     Say punctuation in your own language, too: "Klammer auf", "virgule", "przecinek".
 

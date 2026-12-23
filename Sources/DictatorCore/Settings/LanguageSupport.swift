@@ -15,6 +15,11 @@ import Foundation
 /// - **Not offered**: Norwegian (63.9%, it comes out Swedish) and Catalan
 ///   (70.3%; NaturalLanguage reads 44 of 50 outputs as another language).
 ///
+/// iPhone and iPad suggest Parakeet v3, where Finnish (13.7) and Romanian
+/// (15.4) fall to **varies**; every other language keeps its tier. The list
+/// there is v3's whichever model is chosen, so it matches the App Store copy
+/// and doesn't change under someone who switches to Ultra.
+///
 /// Whisper Large v3 Turbo (the multilingual Whisper) adds the languages
 /// Parakeet can't hear: nb 10.4, ca 7.1, tr 6.5, id 8.5, ms 7.1, vi 9.9 WER and
 /// ja 9.0, ko 6.9 CER as **supported**; ar 17.0, he 37.6, hi 48.4 WER and
@@ -60,9 +65,12 @@ public enum LanguageSupportTier: Int, CaseIterable, Sendable, Comparable {
 /// The kind of speech model a language is being offered for. DictatorCore
 /// can't see the Mac's engine settings, so each app maps its own onto this.
 public enum SpeechModelFamily: Sendable, Equatable {
-    /// Parakeet (Mac default, and the only engine on iOS). Cohere, parked and
-    /// Debug-only, is treated as Parakeet too.
+    /// Parakeet on the Mac, tiered on Ultra, the default there. Cohere, parked
+    /// and Debug-only, is treated as Parakeet too.
     case parakeet
+    /// Parakeet on iPhone and iPad, tiered on v3, the multilingual model
+    /// suggested there.
+    case parakeetMobile
     /// Multilingual Whisper (Large v3 Turbo).
     case whisperMultilingual
     /// The English-only Whisper checkpoints.
@@ -79,6 +87,11 @@ extension DictationLanguage {
             return self == .english ? .best : nil
         case .parakeet:
             return parakeetTier
+        case .parakeetMobile:
+            switch self {
+            case .finnish, .romanian: return .varies
+            default: return parakeetTier
+            }
         case .whisperMultilingual:
             if let tier = parakeetTier { return tier }
             switch self {

@@ -5,12 +5,15 @@ December 2026.
 
 ## What's supported
 
-| | Parakeet (Mac default, iPhone, iPad) | Whisper Large v3 Turbo (Mac only) |
+| | Parakeet (Mac default, iPhone, iPad*) | Whisper Large v3 Turbo (Mac only) |
 |---|---|---|
 | **Best results** | English, German, Spanish, French, Italian, Portuguese, Russian, Ukrainian | the same |
 | **Supported** | Dutch, Polish, Czech, Slovak, Croatian, Romanian, Bulgarian, Finnish | the same, plus Norwegian, Catalan, Turkish, Indonesian, Malay, Vietnamese, Japanese, Korean |
 | **Results vary** | Swedish, Danish, Hungarian, Slovenian, Greek | the same, plus Arabic, Chinese, Thai, Hebrew, Hindi |
 | **Total** | 21 | 34 |
+
+\* On iPhone and iPad, Finnish and Romanian are under "Results vary", because the
+model suggested there makes more mistakes in them.
 
 - **Best results**: as accurate as English, about 1 word in 20 wrong or better.
 - **Supported**: about 1 word in 10 to 15 wrong in our test.
@@ -80,10 +83,10 @@ are in [testdata/fleurs/results-2026-12.md](testdata/fleurs/results-2026-12.md).
 
 Things the numbers don't show:
 
-- The tiers use Parakeet Ultra's numbers. iPhone and iPad suggest v3 (or the
-  English-only v2), which makes more mistakes. The gap is biggest in Finnish,
-  Romanian, Hungarian and Slovenian, and on v3 Finnish and Romanian are closer to
-  "Results vary". Ultra is an option there, as a larger download.
+- The groups use Parakeet Ultra's numbers on the Mac and v3's on iPhone and iPad,
+  which suggest v3 (or the English-only v2). v3 makes more mistakes, most of all
+  in Finnish, Romanian, Hungarian and Slovenian. Ultra is an option there, as a
+  larger download, but the groups stay the same if you choose it.
 - Greek is hard for Parakeet because it can't write ς, the form of "s" that ends
   many Greek words.
 - Whisper Turbo was 10 to 15 times slower than Parakeet, and has no live preview.

@@ -18,7 +18,7 @@ struct DictationLanguagesView: View {
     private var languages: [DictationLanguage] { DictatorIOSSettings.decodeLanguages(stored) }
 
     var body: some View {
-        let sections = DictationLanguage.pickerSections(for: .parakeet, selected: languages)
+        let sections = DictationLanguage.pickerSections(for: .parakeetMobile, selected: languages)
         let order = sections.flatMap(\.languages)
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
