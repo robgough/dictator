@@ -14,6 +14,7 @@ entries as plain bullet lines.
 ## Unreleased
 
 - If Dictator closes unexpectedly while formatting, your words are no longer lost: the transcript is in History the next time it opens.
+- Learn from my corrections now notices a word you fixed just before sending a message, not only one still in the box 25 seconds later.
 - The on-device AI models load faster.
 - Mentioning "open paren" or "close bracket" in the middle of a sentence no longer leaves a stray bracket: one without its partner stays as words, unless it is the first or last thing you say.
 - Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.

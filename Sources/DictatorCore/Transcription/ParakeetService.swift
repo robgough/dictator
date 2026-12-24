@@ -149,7 +149,27 @@ final class ParakeetService: ASREngine {
         var state = try TdtDecoderState()
         let result = try await manager.transcribe(samples, decoderState: &state,
                                                   language: Self.fluidLanguage(language))
+        lastWordConfidence = Self.wordConfidence(result.tokenTimings ?? [])
         return result.text
+    }
+
+    /// How sure the model was of each word in the last `transcribe`, by its
+    /// least certain token (0 to 1). Misheard names score low: under 0.9 caught
+    /// 63 of 71 misheard words against 20 of 438 right ones
+    /// (`scratch/confidence-check`). Read it straight after the call; the live
+    /// preview transcribes through here too.
+    @ObservationIgnored private(set) var lastWordConfidence: [String: Float] = [:]
+
+    /// Keyed by the word's lowercased letters; a repeated word keeps its lowest.
+    private static func wordConfidence(_ tokens: [TokenTiming]) -> [String: Float] {
+        var words: [(text: String, lowest: Float)] = []
+        for token in tokens {
+            // FluidAudio has already turned Parakeet's word marker into a space.
+            if token.token.hasPrefix(" ") || words.isEmpty { words.append(("", 1)) }
+            words[words.count - 1].text += token.token
+            words[words.count - 1].lowest = min(words[words.count - 1].lowest, token.confidence)
+        }
+        return Dictionary(words.map { ($0.text.lowercased().filter(\.isLetter), $0.lowest) }, uniquingKeysWith: min)
     }
 
     /// Map our language enum onto FluidAudio's.

@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import ApplicationServices
 
 /// Notices when you fix one of Dictator's words by hand, and offers the fix as
@@ -8,7 +9,8 @@ import ApplicationServices
 ///
 /// 1. A dictation lands. Shortly after, we snapshot the focused field's whole
 ///    value — the text we delivered plus whatever surrounds it.
-/// 2. `settleDelay` later, we read the same field again.
+/// 2. We re-read the same field each second for a short while, and keep the
+///    last text that stood still.
 /// 3. `CorrectionDiff` re-locates our text using the untouched text either
 ///    side of it and reports single-word substitutions inside it.
 /// 4. Anything that looks like a mis-hearing rather than a rewording becomes a
@@ -19,17 +21,22 @@ import ApplicationServices
 /// document, not the app's contents. Both snapshots live in memory for the
 /// length of the wait and are dropped immediately afterwards.
 ///
-/// Off unless `settings.learnFromCorrectionsEnabled` is on, and inert without
+/// Off unless `settings.learnFromCorrectionsEnabled` is on (or the word trial
+/// is running, which only takes notes), and inert without
 /// Accessibility — the same permission the paste itself needs.
 @MainActor
 final class CorrectionWatcher {
     static let shared = CorrectionWatcher()
 
-    /// How long to wait before re-reading. Long enough that the user has
-    /// finished the sentence and gone back to fix the name, short enough that
-    /// the field is probably still there. Corrections made later are missed,
-    /// which is fine — the next dictation with the same word will catch it.
-    private static let settleDelay: Duration = .seconds(25)
+    /// Whether corrections become suggestions (`learnFromCorrectionsEnabled`).
+    /// Kept in step by the pipeline; the word trial watches without it.
+    var learns = false
+
+    /// How long to watch. Long enough that the user has finished the sentence
+    /// and gone back to fix the name. Corrections made later are missed, which
+    /// is fine — the next dictation with the same word will catch it.
+    private static let watchTime: Duration = .seconds(25)
+    private static let readInterval: Duration = .seconds(1)
 
     /// Delay before the first snapshot. `TextInjector` posts ⌘V on a 40 ms
     /// delay and apps take a beat to update their text storage; 600 ms clears
@@ -50,11 +57,35 @@ final class CorrectionWatcher {
         let element: AXUIElement
     }
 
-    private struct Pending {
+    /// One dictation being watched. A class so `flush` can pick up whatever
+    /// the running watch has seen so far.
+    private final class Pending {
+        let dictation: UUID
         let box: ElementBox
         let fieldAfterPaste: String
         let delivered: String
         let appBundleID: String?
+        /// The newest text seen, and the newest seen twice running. A word
+        /// still being typed is only ever the first of those.
+        var latest: String
+        var settled: String?
+
+        init(dictation: UUID, box: ElementBox, field: String, delivered: String, appBundleID: String?) {
+            self.dictation = dictation
+            self.box = box
+            self.fieldAfterPaste = field
+            self.delivered = delivered
+            self.appBundleID = appBundleID
+            self.latest = field
+        }
+
+        /// False once our text has gone: sent, cleared or closed.
+        func saw(_ value: String?) -> Bool {
+            guard let value, CorrectionDiff.stillHolds(delivered, in: value) else { return false }
+            if value == latest { settled = value }
+            latest = value
+            return true
+        }
     }
 
     private var pending: Pending?
@@ -63,43 +94,55 @@ final class CorrectionWatcher {
     private init() {}
 
     /// Start watching the focused field for hand-corrections to `delivered`.
-    /// Safe to call on every dictation: a second call abandons the previous
-    /// watch after giving it a chance to report (see `flush`).
-    func watch(delivered: String, appBundleID: String?) {
+    /// Safe to call on every dictation: a second call ends the previous watch
+    /// after giving it a chance to report (see `flush`).
+    ///
+    /// The field is read once a second, for `watchTime` at most, and the watch
+    /// ends early when the text is sent or the user moves to another app.
+    /// Reading only at the end missed every correction in a message that was
+    /// fixed and then sent.
+    func watch(delivered: String, appBundleID: String?, dictation: UUID) {
         flush()
-        guard AXIsProcessTrusted() else { return }
         let needle = delivered.trimmingCharacters(in: .whitespacesAndNewlines)
         // A one-word dictation gives the diff nothing to anchor on, and the
         // "did they change it" question collapses into "did they retype the
         // whole field".
-        guard CorrectionDiff.words(needle).count >= 2 else { return }
+        guard AXIsProcessTrusted(), CorrectionDiff.words(needle).count >= 2 else {
+            WordTrial.shared.watchEnded(id: dictation, app: appBundleID, edits: nil, settled: false)
+            return
+        }
 
         task = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.pasteSettleDelay)
-            guard !Task.isCancelled, let self else { return }
-            guard let snapshot = await Self.readFocusedField() else { return }
+            let snapshot = Task.isCancelled ? nil : await Self.readFocusedField()
             // The paste didn't land where we think it did (focus moved, the
-            // app rewrote the field) — there's nothing to compare against.
-            guard snapshot.value.contains(needle) else { return }
-            self.pending = Pending(
-                box: snapshot.box,
-                fieldAfterPaste: snapshot.value,
-                delivered: needle,
-                appBundleID: appBundleID
-            )
+            // app rewrote the field): there's nothing to compare against.
+            guard !Task.isCancelled, let self, let snapshot, snapshot.value.contains(needle) else {
+                WordTrial.shared.watchEnded(id: dictation, app: appBundleID, edits: nil, settled: false)
+                return
+            }
+            let watched = Pending(dictation: dictation, box: snapshot.box, field: snapshot.value,
+                                  delivered: needle, appBundleID: appBundleID)
+            self.pending = watched
 
-            try? await Task.sleep(for: Self.settleDelay)
-            guard !Task.isCancelled else { return }
-            guard let outstanding = self.pending else { return }
+            let deadline = ContinuousClock.now + Self.watchTime
+            while ContinuousClock.now < deadline {
+                try? await Task.sleep(for: Self.readInterval)
+                guard !Task.isCancelled else { return }
+                let value = await Self.readValue(watched.box)
+                guard !Task.isCancelled else { return }
+                guard watched.saw(value) else { break }
+                if let appBundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier != appBundleID { break }
+            }
+            guard self.pending === watched else { return }
             self.pending = nil
-            await self.evaluate(outstanding)
+            self.evaluate(watched)
         }
     }
 
-    /// Evaluate the outstanding watch now rather than waiting out the delay,
-    /// and stop watching. Called when the next dictation starts — a
-    /// dictate → fix → dictate-again loop is the most common way corrections
-    /// happen, and waiting 25 s would miss every one of them.
+    /// End the outstanding watch now rather than waiting out the time. Called
+    /// when the next dictation starts: dictate, fix, dictate again is the most
+    /// common way corrections happen.
     func flush() {
         task?.cancel()
         task = nil
@@ -109,7 +152,13 @@ final class CorrectionWatcher {
         // the *new* dictation against the *old* snapshot.
         guard let outstanding = pending else { return }
         pending = nil
-        Task { @MainActor [weak self] in await self?.evaluate(outstanding) }
+        Task { @MainActor [weak self] in
+            // They've gone back to talking, so the word they were fixing is
+            // finished: this read counts as settled.
+            let value = await Self.readValue(outstanding.box)
+            if outstanding.saw(value) { outstanding.settled = outstanding.latest }
+            self?.evaluate(outstanding)
+        }
     }
 
     /// Drop any outstanding watch without reporting. Used when the feature is
@@ -120,13 +169,23 @@ final class CorrectionWatcher {
         pending = nil
     }
 
-    private func evaluate(_ pending: Pending) async {
-        guard let now = await Self.readValue(pending.box) else { return }
-        guard now != pending.fieldAfterPaste else { return }
+    private func evaluate(_ pending: Pending) {
+        let settled = pending.settled ?? pending.fieldAfterPaste
+        if WordTrial.isActive {
+            // Sent within a second of the last edit: worth noting, marked as
+            // possibly half-typed.
+            let isSettled = settled == pending.latest
+            WordTrial.shared.watchEnded(
+                id: pending.dictation, app: pending.appBundleID,
+                edits: CorrectionDiff.phraseChanges(fieldAfterPaste: pending.fieldAfterPaste,
+                                                    fieldNow: pending.latest, delivered: pending.delivered),
+                settled: isSettled)
+        }
+        guard learns, settled != pending.fieldAfterPaste else { return }
 
         let changes = CorrectionDiff.changes(
             fieldAfterPaste: pending.fieldAfterPaste,
-            fieldNow: now,
+            fieldNow: settled,
             delivered: pending.delivered
         )
         let corrections = changes.filter(CorrectionDiff.looksLikeCorrection)

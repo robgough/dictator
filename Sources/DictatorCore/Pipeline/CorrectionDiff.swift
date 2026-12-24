@@ -34,9 +34,58 @@ enum CorrectionDiff {
     static func changes(fieldAfterPaste before: String,
                         fieldNow after: String,
                         delivered: String) -> [Change] {
+        guard let region = editedRegion(fieldAfterPaste: before, fieldNow: after, delivered: delivered) else { return [] }
+        return substitutions(from: words(delivered), to: words(region))
+    }
+
+    /// Like `changes`, but a correction can be up to three words on either
+    /// side: a name the speech model doesn't know often comes out as several
+    /// ("land in the"). Looser, so for now only the word trial uses it.
+    static func phraseChanges(fieldAfterPaste before: String,
+                              fieldNow after: String,
+                              delivered: String) -> [Change] {
+        guard let region = editedRegion(fieldAfterPaste: before, fieldNow: after, delivered: delivered) else { return [] }
+        let old = words(delivered), new = words(region)
+        guard old.count <= 600, new.count <= 600 else { return [] }
+        var removed = Set<Int>(), inserted = Set<Int>()
+        for change in new.difference(from: old) {
+            switch change {
+            case .remove(let offset, _, _): removed.insert(offset)
+            case .insert(let offset, _, _): inserted.insert(offset)
+            }
+        }
+        // Mostly different text is another message, not a corrected one.
+        guard (old.count - removed.count) * 2 >= old.count else { return [] }
+
+        var out: [Change] = []
+        var i = 0, j = 0
+        while i < old.count || j < new.count {
+            var heard: [String] = [], corrected: [String] = []
+            while i < old.count, removed.contains(i) { heard.append(old[i]); i += 1 }
+            while j < new.count, inserted.contains(j) { corrected.append(new[j]); j += 1 }
+            if (1...3).contains(heard.count), (1...3).contains(corrected.count) {
+                out.append(Change(heard: heard.joined(separator: " "), corrected: corrected.joined(separator: " ")))
+            }
+            if heard.isEmpty, corrected.isEmpty { i += 1; j += 1 }
+        }
+        return out.count > maxChangesPerDictation ? [] : out
+    }
+
+    /// Whether most of what was delivered is still in the field. False once the
+    /// message has been sent or the text cleared.
+    static func stillHolds(_ delivered: String, in field: String) -> Bool {
+        let wanted = words(delivered)
+        let present = Set(words(field))
+        return !wanted.isEmpty && wanted.filter(present.contains).count * 2 >= wanted.count
+    }
+
+    /// The text now standing where we pasted, or nil if it can't be found.
+    private static func editedRegion(fieldAfterPaste before: String,
+                                     fieldNow after: String,
+                                     delivered: String) -> String? {
         let needle = delivered.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty, before != after else { return [] }
-        guard let deliveredRange = before.range(of: needle) else { return [] }
+        guard !needle.isEmpty, before != after else { return nil }
+        guard let deliveredRange = before.range(of: needle) else { return nil }
 
         // Anchor on the untouched text either side of what we pasted.
         let prefix = String(before[..<deliveredRange.lowerBound].suffix(anchorChars))
@@ -48,7 +97,7 @@ enum CorrectionDiff {
         } else if let r = after.range(of: prefix) {
             regionStart = r.upperBound
         } else {
-            return []
+            return nil
         }
 
         let regionEnd: String.Index
@@ -57,16 +106,15 @@ enum CorrectionDiff {
         } else if let r = after.range(of: suffix, range: regionStart..<after.endIndex) {
             regionEnd = r.lowerBound
         } else {
-            return []
+            return nil
         }
-        guard regionStart <= regionEnd else { return [] }
+        guard regionStart <= regionEnd else { return nil }
 
         let current = String(after[regionStart..<regionEnd])
         // Grew far beyond what we delivered: the user kept writing, they
         // didn't correct us.
-        guard current.count <= needle.count * 2 + 80 else { return [] }
-
-        return substitutions(from: words(needle), to: words(current))
+        guard current.count <= needle.count * 2 + 80 else { return nil }
+        return current
     }
 
     /// Word-level substitutions between two token lists, via the standard LCS

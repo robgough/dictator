@@ -538,6 +538,9 @@ final class Pipeline {
         /// The spelled word replaces a selected word, so it's pasted exactly:
         /// the selection's own spaces and punctuation are still around it.
         var spelledReplacesSelection = false
+        /// The window's text, read while the user speaks. Word trial only.
+        var wordConfidence: [String: Float] = [:]
+        var windowRead: Task<AXWindowReader.Reading, Never>?
         /// Shared by the crash-safe copy and the history record, so a recovery
         /// can tell a dictation that did reach history.
         let recordID = UUID()
@@ -819,7 +822,7 @@ final class Pipeline {
         // likely to have happened in the seconds just before this one — they
         // fixed the name and went straight back to dictating. Report it now
         // rather than letting the watcher's timer run out.
-        if settings.learnFromCorrectionsEnabled { CorrectionWatcher.shared.flush() }
+        CorrectionWatcher.shared.flush()
         // Snapshot the mode that will drive this dictation. Resolution order:
         // (1) a mode bound to the frontmost browser's URL, (2) a mode bound to
         // the frontmost app's bundle ID, (3) the user's configured
@@ -870,6 +873,10 @@ final class Pipeline {
                 )
                 await MainActor.run { self?.inFlight.context = context }
             }
+        }
+        if WordTrial.isActive, currentMode.contextAwarenessEnabled, !frontmostIsSelf, !isJournal,
+           let pid = frontmostApp?.processIdentifier {
+            inFlight.windowRead = Task.detached(priority: .utility) { AXWindowReader.read(pid: pid) }
         }
         // Window-vision context: a single on-device snapshot of the focused
         // window, read for proper-noun spellings the AX text reads can't reach.
@@ -1121,6 +1128,9 @@ final class Pipeline {
         if Task.isCancelled { return }
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         inFlight.raw = trimmed
+        if WordTrial.isActive, settings.transcriptionEngine == .parakeet {
+            inFlight.wordConfidence = ParakeetServiceHolder.shared.lastWordConfidence
+        }
         // Empty transcript = Whisper heard nothing (no-speech segment, mic
         // muted, hotkey tap with no audio, …). Surface it in the HUD so the
         // user can tell "didn't hear me" apart from "something broke".
@@ -2545,8 +2555,17 @@ final class Pipeline {
         // Start watching for hand-corrections to what we just pasted. Only
         // for text that actually landed in an app — a journal entry or a
         // clipboard fallback has no field to re-read.
-        if settings.learnFromCorrectionsEnabled, pasted, !inFlight.isJournal {
-            CorrectionWatcher.shared.watch(delivered: text, appBundleID: inFlight.appBundleID)
+        let watches = pasted && !inFlight.isJournal && (settings.learnFromCorrectionsEnabled || WordTrial.isActive)
+        if WordTrial.isActive, !inFlight.isJournal, currentMode.translationTarget == nil, inFlight.spelledWord == nil {
+            WordTrial.shared.delivered(
+                id: inFlight.recordID, text: text, app: inFlight.appBundleID, window: inFlight.windowRead,
+                fieldTerms: inFlight.context?.documentTerms ?? [], imageTerms: inFlight.visionTerms,
+                confidence: inFlight.wordConfidence,
+                isEnglish: inFlight.cueLanguage == nil, watched: watches)
+        }
+        if watches {
+            CorrectionWatcher.shared.learns = settings.learnFromCorrectionsEnabled
+            CorrectionWatcher.shared.watch(delivered: text, appBundleID: inFlight.appBundleID, dictation: inFlight.recordID)
         }
         inFlight = InFlight()
 
