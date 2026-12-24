@@ -280,7 +280,7 @@ final class AppState {
         journalHotkey.setMode(settings.journalTriggerMode)
         // Switching the feature off mid-wait shouldn't leave a watcher armed
         // against a field the user no longer expects us to re-read.
-        if !settings.learnFromCorrectionsEnabled { CorrectionWatcher.shared.cancel() }
+        if !settings.learnFromCorrectionsEnabled, !WordTrial.isActive { CorrectionWatcher.shared.cancel() }
     }
 
     /// Used by the Settings UI's "Reset" button next to the keyboard-shortcut recorder.

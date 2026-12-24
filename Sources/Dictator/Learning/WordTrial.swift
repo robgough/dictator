@@ -117,6 +117,13 @@ final class WordTrial {
             }
             waiting[id] = notes
             settleIfReady(id)
+            // The watch is over within half a minute. If its end never came,
+            // keep the notes rather than lose them.
+            try? await Task.sleep(for: .seconds(60))
+            if waiting[id] != nil {
+                ended[id] = (nil, false)
+                settleIfReady(id)
+            }
         }
     }
 
