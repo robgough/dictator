@@ -37,9 +37,15 @@ enum AXWindowReader {
     ]
 
     static func read(pid: pid_t) -> Reading {
-        var reading = Reading()
         let started = CFAbsoluteTimeGetCurrent()
-        defer { reading.seconds = CFAbsoluteTimeGetCurrent() - started }
+        // Timed out here: a `defer` in `scan` runs after its result is copied out.
+        var reading = scan(pid: pid, started: started)
+        reading.seconds = CFAbsoluteTimeGetCurrent() - started
+        return reading
+    }
+
+    private static func scan(pid: pid_t, started: CFAbsoluteTime) -> Reading {
+        var reading = Reading()
         guard AXIsProcessTrusted() else { reading.stopped = "no permission"; return reading }
 
         let app = AXUIElementCreateApplication(pid)
