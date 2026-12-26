@@ -177,7 +177,7 @@ final class DictionaryTester {
                 let stripSet = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
                 let trimmed = raw.trimmingCharacters(in: stripSet)
                 if trimmed.isEmpty {
-                    self.lastError = "No speech detected — try again."
+                    self.lastError = self.recorder.noWordsMessage(for: samples)
                 } else if let id = capturedRowID {
                     self.pendingResult = PendingResult(rowID: id, text: trimmed)
                 }

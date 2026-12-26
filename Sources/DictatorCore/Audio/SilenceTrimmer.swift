@@ -64,6 +64,27 @@ public enum SilenceTrimmer {
     /// own noise as speech.
     private static let absoluteThreshold: Float = 1e-4
 
+    /// Whether a recording has any signal in it at all. False means a muted or
+    /// dead microphone, not a quiet speaker: no 20 ms frame gets above
+    /// `absoluteThreshold` (−80 dBFS), and room tone alone does on a live mic.
+    /// Measured around each frame's mean, so a constant offset isn't sound.
+    public static func hasSound(_ samples: [Float], sampleRate: Double = 16_000) -> Bool {
+        let frameLength = max(1, Int(sampleRate * frameMilliseconds / 1000))
+        var start = 0
+        while start < samples.count {
+            let end = min(start + frameLength, samples.count)
+            let count = Float(end - start)
+            var sum: Float = 0
+            for i in start..<end { sum += samples[i] }
+            let mean = sum / count
+            var squares: Float = 0
+            for i in start..<end { squares += (samples[i] - mean) * (samples[i] - mean) }
+            if (squares / count).squareRoot() >= absoluteThreshold { return true }
+            start = end
+        }
+        return false
+    }
+
     /// Trim leading and trailing silence. Returns the input untouched whenever
     /// trimming would be unsafe or pointless.
     public static func trim(_ samples: [Float], sampleRate: Double = 16_000) -> Result {

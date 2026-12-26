@@ -59,6 +59,7 @@ enum ScreenshotRunner {
         case "models-rec":      captureModelsRecommendation()
         case "models-rerun":    captureModelsRerun()
         case "no-model":        captureNoModel()
+        case "silent-mic":      captureSilentMic()
         default:
             NSLog("[Screenshot] Unknown shot '\(ScreenshotMode.shot ?? "")' for Dictator")
             exit(64)
@@ -392,6 +393,54 @@ enum ScreenshotRunner {
             guard let window = settingsWindow() else { fail("no settings window") }
             write(window)
         }
+    }
+
+    /// "No sound" in place of the meter, and the message after release, in
+    /// every HUD style on one sheet. Drawn off screen, so nothing pops up and
+    /// it works with the Mac locked; no microphone is opened.
+    private static func captureSilentMic() {
+        guard let out = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
+        let state = AppState.shared
+        var rows: [NSImage] = []
+        for style in HUDStyle.allCases {
+            state.settings.hudStyle = style
+            for (new, silent) in [
+                (PipelineState.recording(level: 0.3, kind: .dictation, interim: ""), false),
+                (.recording(level: 0, kind: .dictation, interim: ""), true),
+                (.failed("No sound from MacBook Pro Microphone. Is it muted?"), false),
+                (.failed("No speech heard from MacBook Pro Microphone"), false),
+            ] {
+                state.pipeline.screenshotSetMicSilent(silent)
+                state.pipeline.screenshotSetState(new)
+                let view = Group {
+                    switch style {
+                    case .island: DictationIslandContent(showsPreview: false).frame(width: 440, height: 90)
+                    case .islandSmall:
+                        CompactHUDContent(style: style, hovering: false, showsPreview: false)
+                            .padding(.horizontal, 18).padding(.vertical, 10).frame(width: 400, height: 44)
+                    case .pill, .mini:
+                        CompactHUDContent(style: style, hovering: false)
+                            .padding(.horizontal, style == .mini ? 11 : 14).padding(.vertical, style == .mini ? 6 : 9)
+                    }
+                }
+                .background(Color.black)
+                .environment(state)
+                .environment(\.colorScheme, .dark)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                guard let image = renderer.nsImage else { fail("couldn't draw \(style.rawValue)") }
+                rows.append(image)
+            }
+        }
+        let sheet = ImageRenderer(content: VStack(alignment: .leading, spacing: 10) {
+            ForEach(rows.indices, id: \.self) { Image(nsImage: rows[$0]) }
+        }.padding(16).background(Color.gray))
+        sheet.scale = 2
+        guard let tiff = sheet.nsImage?.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(fileURLWithPath: out))) != nil
+        else { fail("couldn't write the sheet") }
+        exit(0)
     }
 
     /// Settings → Models with a setup that differs from the recommendation

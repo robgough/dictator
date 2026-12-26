@@ -112,6 +112,11 @@ final class ChatDictation {
     private func transcribe(_ samples: [Float]) async {
         let settings = AppState.shared.settings
         let (engine, modelID) = settings.activeASR
+        guard SilenceTrimmer.hasSound(samples) else {
+            phase = .idle
+            errorMessage = recorder.noWordsMessage(for: samples)
+            return
+        }
 
         do {
             try await engine.ensureLoaded(modelID: modelID)
@@ -119,7 +124,7 @@ final class ChatDictation {
             text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
                 phase = .idle
-                errorMessage = "Didn't catch that."
+                errorMessage = recorder.noWordsMessage(for: samples)
                 return
             }
             // Cues always on here: this is a prompt the user is speaking, not

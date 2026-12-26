@@ -161,6 +161,34 @@ final class Pipeline {
         state = new
     }
 
+    /// The mic has delivered nothing but silence since this recording began,
+    /// so it's probably muted. The HUD says so where the meter would be. Clears
+    /// at the first sound and can't come back in the same recording: some mics
+    /// gate to true silence between sentences.
+    private(set) var micIsSilent = false
+    @ObservationIgnored private var micHeardSound = false
+    @ObservationIgnored private var recordingReadyAt = Date.distantPast
+
+    /// How long a recording may be soundless before the HUD mentions it.
+    private static let silentMicSeconds: TimeInterval = 2
+
+    private func noteMicLevel(_ level: Float) {
+        guard !micHeardSound else { return }
+        if level >= AudioRecorder.soundLevel {
+            micHeardSound = true
+            if micIsSilent { micIsSilent = false }
+        } else if !micIsSilent, Date().timeIntervalSince(recordingReadyAt) >= Self.silentMicSeconds {
+            micIsSilent = true
+            MicLog.log("Mic silent: no sound \(Int(Self.silentMicSeconds))s into the recording on '\(recorder.deviceName ?? "nil")'")
+        }
+    }
+
+    /// Screenshot mode only (`silent-mic`).
+    func screenshotSetMicSilent(_ silent: Bool) {
+        guard ScreenshotMode.isActive else { return }
+        micIsSilent = silent
+    }
+
     private(set) var deliveryTarget: NSRunningApplication?
 
     /// The window focused in `deliveryTarget` at recording start,
@@ -647,6 +675,7 @@ final class Pipeline {
         recorder.onLevel = { [weak self] level in
             guard let self else { return }
             if case .recording(_, let kind, let interim) = state {
+                noteMicLevel(level)
                 state = .recording(level: level, kind: kind, interim: interim)
             }
         }
@@ -673,6 +702,9 @@ final class Pipeline {
         // a local first — the `withLock` closure is @Sendable.
         let confirmedAttempt = warmupAttempt
         readyConfirmedAttempt.withLock { $0 = max($0, confirmedAttempt) }
+        micIsSilent = false
+        micHeardSound = false
+        recordingReadyAt = Date()
         state = .recording(level: 0, kind: kind, interim: "")
         if settings.playSounds { SoundEffects.shared.playStart() }
         // Engaged after the start sound so the chime itself isn't dipped
@@ -1101,6 +1133,11 @@ final class Pipeline {
     }
 
     private func runPostCapture(samples: [Float]) async {
+        // Nothing to transcribe, and Whisper invents words over silence.
+        guard SilenceTrimmer.hasSound(samples) else {
+            fail(recorder.noWordsMessage(for: samples))
+            return
+        }
         state = .transcribing
         let raw: String
         do {
@@ -1135,7 +1172,7 @@ final class Pipeline {
         // muted, hotkey tap with no audio, …). Surface it in the HUD so the
         // user can tell "didn't hear me" apart from "something broke".
         guard !trimmed.isEmpty else {
-            fail("No speech detected")
+            fail(recorder.noWordsMessage(for: samples))
             return
         }
         // Everything after this can crash (it's GPU code), so the words go to
@@ -2868,6 +2905,12 @@ final class Pipeline {
         let inflight = inFlightAssistant
         let continues = inflight?.continuesConversation ?? false
 
+        guard SilenceTrimmer.hasSound(samples) else {
+            inFlightAssistant = nil
+            nextAssistantIsContinuation = false
+            fail(recorder.noWordsMessage(for: samples))
+            return
+        }
         state = .transcribing
         let instructionRaw: String
         do {
@@ -2890,7 +2933,7 @@ final class Pipeline {
         guard !instruction.isEmpty else {
             inFlightAssistant = nil
             nextAssistantIsContinuation = false
-            fail("No instruction heard")
+            fail(recorder.noWordsMessage(for: samples))
             return
         }
         // Apply spoken-cue substitution to the instruction only — the

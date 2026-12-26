@@ -141,6 +141,24 @@ final class AudioRecorder {
     private var lastBufferTime: Date?
     private var silentCaptureTask: Task<Void, Never>?
 
+    /// The mic the latest recording really used, which after a fallback isn't
+    /// the preferred one.
+    private(set) var deviceName: String?
+
+    /// The `onLevel` value of the quietest signal `SilenceTrimmer.hasSound`
+    /// counts as sound: √(1e-4) × 2.5, the meter's own scale. A muted mic
+    /// stays below it; an idle room doesn't.
+    static let soundLevel: Float = 0.025
+
+    /// Why a recording gave no words, naming the mic: a muted mic and a mic
+    /// that heard only the room need different fixes.
+    func noWordsMessage(for samples: [Float]) -> String {
+        let mic = deviceName ?? "your microphone"
+        return SilenceTrimmer.hasSound(samples)
+            ? "No speech heard from \(mic)"
+            : "No sound from \(mic). Is it muted?"
+    }
+
     /// 0...1 RMS reported on the main actor.
     var onLevel: (@MainActor (Float) -> Void)?
 
@@ -633,6 +651,7 @@ final class AudioRecorder {
             return
         }
         session = newSession
+        deviceName = (newSession.inputs.first as? AVCaptureDeviceInput)?.device.localizedName
         sampleForwarder = forwarder
         installObservers(for: newSession)
         running = true

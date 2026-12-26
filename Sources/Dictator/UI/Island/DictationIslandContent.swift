@@ -118,7 +118,7 @@ struct DictationIslandContent: View {
                     case .dictation:
                         RecordingDot()
                     }
-                    Waveform(level: level, tint: kind.tint, height: 44)
+                    MicMeter(silent: state.pipeline.micIsSilent, level: level, tint: kind.tint, height: 44)
                         .frame(maxWidth: .infinity)
                     DeliveryTargetBadge(size: 22)
                     VStack(alignment: .trailing, spacing: 3) {

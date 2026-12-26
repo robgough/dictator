@@ -314,7 +314,8 @@ struct CompactHUDContent: View {
                 case .dictation:
                     cancelSlot { RecordingDot() }
                 }
-                Waveform(
+                MicMeter(
+                    silent: state.pipeline.micIsSilent,
                     level: level,
                     tint: tint,
                     barCount: isMini ? 10 : (previewOn ? 22 : 14),

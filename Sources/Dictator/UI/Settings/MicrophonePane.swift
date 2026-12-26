@@ -316,6 +316,12 @@ private struct MicTestCard: View {
     private func runTranscription(samples: [Float]) async {
         let settings = state.settings
         let (engine, modelID) = settings.activeASR
+        guard SilenceTrimmer.hasSound(samples) else {
+            lastResult = nil
+            lastError = recorder.noWordsMessage(for: samples)
+            phase = .idle
+            return
+        }
         do {
             try await engine.ensureLoaded(modelID: modelID)
             let text = try await engine.transcribe(samples: samples, modelID: modelID)
