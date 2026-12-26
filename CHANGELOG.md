@@ -13,7 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-- If your microphone is muted or sending no sound, the HUD now says "No sound" while you are still talking, and afterwards names the microphone and asks if it is muted. When there was sound but no words, it names the microphone too, so you can tell if the wrong one was listening.
+- If your microphone is muted or sending no sound, the HUD now says "No sound" and names the microphone while you are still talking, and asks afterwards if it is muted. When there was sound but no words, it names the microphone too, so you can tell if the wrong one was listening.
 - If Dictator closes unexpectedly while formatting, your words are no longer lost: the transcript is in History the next time it opens.
 - Learn from my corrections now notices a word you fixed just before sending a message, not only one still in the box 25 seconds later.
 - The on-device AI models load faster.

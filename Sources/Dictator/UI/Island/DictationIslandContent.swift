@@ -118,7 +118,7 @@ struct DictationIslandContent: View {
                     case .dictation:
                         RecordingDot()
                     }
-                    MicMeter(silent: state.pipeline.micIsSilent, level: level, tint: kind.tint, height: 44)
+                    MicMeter(silentMic: state.pipeline.silentMicName, level: level, tint: kind.tint, height: 44)
                         .frame(maxWidth: .infinity)
                     DeliveryTargetBadge(size: 22)
                     VStack(alignment: .trailing, spacing: 3) {
@@ -152,11 +152,14 @@ struct DictationIslandContent: View {
                                 name: state.pipeline.currentMode.name,
                                 nextName: canCycle ? state.pipeline.nextCycleMode?.name : nil
                             )
-                            Text(deviceManager.activeInputDeviceName())
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
+                            // The "No sound from…" warning names it instead.
+                            if state.pipeline.silentMicName == nil {
+                                Text(deviceManager.activeInputDeviceName())
+                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
                         }
                     }
                     .frame(maxWidth: 180, alignment: .trailing)

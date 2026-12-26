@@ -1,30 +1,30 @@
 import SwiftUI
 
-/// The recording row's level meter, which says "No sound" in the same space
-/// when the mic is delivering nothing. The bars would only be flat then, and
-/// keeping their slot means the HUD doesn't change size.
+/// The large island's level meter, which names the mic in the same space when
+/// it's delivering nothing. The compact styles have less room, so theirs takes
+/// the mode's space too (`CompactHUDContent`).
 struct MicMeter: View {
-    let silent: Bool
+    let silentMic: String?
     let level: Float
     let tint: Color
-    var barCount: Int = 28
     let height: CGFloat
 
     var body: some View {
-        Waveform(level: level, tint: tint, barCount: barCount, height: height)
-            .opacity(silent ? 0 : 1)
-            .accessibilityHidden(silent)
-            .overlay {
-                if silent {
-                    Text("No sound")
-                        .font(.system(size: height >= 40 ? 13 : (height >= 20 ? 12 : 10),
-                                      weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.hudOrange)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .transition(.opacity)
+        Waveform(level: level, tint: tint, height: height)
+            .opacity(silentMic == nil ? 1 : 0)
+            .accessibilityHidden(silentMic != nil)
+            .overlay(alignment: .leading) {
+                if let silentMic {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("No sound from")
+                        Text(silentMic).truncationMode(.middle)
+                    }
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.hudOrange)
+                    .lineLimit(1)
+                    .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: silent)
+            .animation(.easeInOut(duration: 0.2), value: silentMic)
     }
 }

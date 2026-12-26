@@ -304,6 +304,7 @@ struct CompactHUDContent: View {
         let isContinuation = kind == .assistant && state.pipeline.nextAssistantIsContinuation
         let tint = kind.tint
         let previewOn = !isMini && state.settings.realtimeInterimEnabled
+        let silentMic = state.pipeline.silentMicName
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: gap) {
                 switch kind {
@@ -314,16 +315,30 @@ struct CompactHUDContent: View {
                 case .dictation:
                     cancelSlot { RecordingDot() }
                 }
-                MicMeter(
-                    silent: state.pipeline.micIsSilent,
-                    level: level,
-                    tint: tint,
-                    barCount: isMini ? 10 : (previewOn ? 22 : 14),
-                    height: isMini ? 14 : 20
-                )
-                .frame(width: previewOn ? nil : (isMini ? 46 : 82))
+                if let silentMic {
+                    // Over the meter's slot and the mode's: which mic it is
+                    // matters more than the mode until there's sound.
+                    Text("No sound from \(silentMic)")
+                        .font(isMini ? .system(size: 11, weight: .semibold, design: .rounded) : subtitleFont)
+                        .foregroundStyle(Color.hudOrange)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: isMini ? 230 : (previewOn ? .infinity : 270), alignment: .leading)
+                        .transition(.opacity)
+                } else {
+                    Waveform(
+                        level: level,
+                        tint: tint,
+                        barCount: isMini ? 10 : (previewOn ? 22 : 14),
+                        height: isMini ? 14 : 20
+                    )
+                    .frame(width: previewOn ? nil : (isMini ? 46 : 82))
+                    .transition(.opacity)
+                }
                 DeliveryTargetBadge(size: isMini ? 13 : 16)
-                if kind == .assistant {
+                if silentMic != nil {
+                    EmptyView()
+                } else if kind == .assistant {
                     if !isMini {
                         Text(isContinuation ? "Following up" : "Speak your instruction")
                             .font(subtitleFont)
@@ -379,6 +394,7 @@ struct CompactHUDContent: View {
             // Tab cycling changes the name's width; ease the shape along
             // rather than snapping.
             .animation(.snappy(duration: 0.2), value: state.pipeline.currentMode.id)
+            .animation(.snappy(duration: 0.25), value: silentMic)
             // Live preview under the row: nothing until the first words,
             // then it grows a line at a time to three (see InterimPreview).
             if previewOn {

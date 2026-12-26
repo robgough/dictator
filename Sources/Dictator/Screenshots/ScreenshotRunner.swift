@@ -402,15 +402,16 @@ enum ScreenshotRunner {
         guard let out = ScreenshotMode.outputPath else { fail("DICTATOR_SCREENSHOT_OUT unset") }
         let state = AppState.shared
         var rows: [NSImage] = []
-        for style in HUDStyle.allCases {
+        for (style, preview) in HUDStyle.allCases.flatMap({ [($0, true), ($0, false)] }) {
             state.settings.hudStyle = style
+            state.settings.realtimeInterimEnabled = preview
             for (new, silent) in [
                 (PipelineState.recording(level: 0.3, kind: .dictation, interim: ""), false),
                 (.recording(level: 0, kind: .dictation, interim: ""), true),
                 (.failed("No sound from MacBook Pro Microphone. Is it muted?"), false),
                 (.failed("No speech heard from MacBook Pro Microphone"), false),
             ] {
-                state.pipeline.screenshotSetMicSilent(silent)
+                state.pipeline.screenshotSetSilentMic(silent ? "MacBook Pro Microphone" : nil)
                 state.pipeline.screenshotSetState(new)
                 let view = Group {
                     switch style {

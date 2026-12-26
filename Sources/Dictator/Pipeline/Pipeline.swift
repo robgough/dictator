@@ -161,11 +161,12 @@ final class Pipeline {
         state = new
     }
 
-    /// The mic has delivered nothing but silence since this recording began,
-    /// so it's probably muted. The HUD says so where the meter would be. Clears
+    /// The mic in use, when it has delivered nothing but silence since this
+    /// recording began: it's muted, or it's the wrong one. The HUD says so and
+    /// names it where the meter would be. Clears
     /// at the first sound and can't come back in the same recording: some mics
     /// gate to true silence between sentences.
-    private(set) var micIsSilent = false
+    private(set) var silentMicName: String?
     @ObservationIgnored private var micHeardSound = false
     @ObservationIgnored private var recordingReadyAt = Date.distantPast
 
@@ -176,17 +177,17 @@ final class Pipeline {
         guard !micHeardSound else { return }
         if level >= AudioRecorder.soundLevel {
             micHeardSound = true
-            if micIsSilent { micIsSilent = false }
-        } else if !micIsSilent, Date().timeIntervalSince(recordingReadyAt) >= Self.silentMicSeconds {
-            micIsSilent = true
+            if silentMicName != nil { silentMicName = nil }
+        } else if silentMicName == nil, Date().timeIntervalSince(recordingReadyAt) >= Self.silentMicSeconds {
+            silentMicName = recorder.deviceName ?? AudioDeviceManager.shared.activeInputDeviceName()
             MicLog.log("Mic silent: no sound \(Int(Self.silentMicSeconds))s into the recording on '\(recorder.deviceName ?? "nil")'")
         }
     }
 
     /// Screenshot mode only (`silent-mic`).
-    func screenshotSetMicSilent(_ silent: Bool) {
+    func screenshotSetSilentMic(_ name: String?) {
         guard ScreenshotMode.isActive else { return }
-        micIsSilent = silent
+        silentMicName = name
     }
 
     private(set) var deliveryTarget: NSRunningApplication?
@@ -702,7 +703,7 @@ final class Pipeline {
         // a local first — the `withLock` closure is @Sendable.
         let confirmedAttempt = warmupAttempt
         readyConfirmedAttempt.withLock { $0 = max($0, confirmedAttempt) }
-        micIsSilent = false
+        silentMicName = nil
         micHeardSound = false
         recordingReadyAt = Date()
         state = .recording(level: 0, kind: kind, interim: "")
