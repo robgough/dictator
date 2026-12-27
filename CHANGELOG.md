@@ -13,37 +13,24 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-- If your microphone is muted or sending no sound, the HUD now says "No sound" and names the microphone while you are still talking, and asks afterwards if it is muted. When there was sound but no words, it names the microphone too, so you can tell if the wrong one was listening.
-- If Dictator closes unexpectedly while formatting, your words are no longer lost: the transcript is in History the next time it opens.
-- Learn from my corrections now notices a word you fixed just before sending a message, not only one still in the box 25 seconds later.
-- The on-device AI models load faster.
-- Mentioning "open paren" or "close bracket" in the middle of a sentence no longer leaves a stray bracket: one without its partner stays as words, unless it is the first or last thing you say.
-- Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets you ask for are also kept when the formatting model would have dropped them.
-- Dictating before the speech model has downloaded now tells you so, and shows where to get it, instead of starting a large download in the middle of a dictation. If only the formatting model is missing, you get your plain transcript.
-- Setup now recommends speech and formatting models for the languages you chose and your Mac's memory, says why, downloads them from the same screen, and lets you choose your own instead. Settings → Models shows the same recommendation when your setup differs, with what each change costs; nothing downloads until you click Switch.
-- Choosing your languages, in setup and in Settings, now groups them by how well your speech model hears them, with flags and each language's own name, and asks which one you mostly use when you pick more than one, so short dictations get that language's spoken punctuation. Languages your speech model can't hear, including Norwegian and Catalan on Parakeet, are no longer offered; any you'd already chosen stay chosen.
-- Formatting no longer cuts off the end of Greek dictations, or of longer ones in Czech, Slovak, Hungarian and Slovenian. If a reply does run out of room, Dictator now pastes your words as spoken instead of the cut-off text.
-- French spoken punctuation now also works when "fermez" or "ouvrez" is heard as "fermé" or "ouvré", and for "point de suspension" said in the singular.
-- Whisper Turbo with the language left on Automatic now detects the language you speak. Before, it assumed English, so other languages came out translated into English or not at all.
-- Settings → Usage now shows your last year of dictation as a heat map across the full width of the page, one square per day; hover a day to see its date and how many dictations it had.
-- The small island no longer bunches its working steps in the middle: the icon and title sit at the left and the activity wave at the right, like the large island.
-- The bottom-of-screen pill no longer flickers when your words wrap onto a new line: the text slides up together, and new words fade in once it has settled.
-- Spanish and Italian dictation no longer turns "punto" or "coma" into punctuation when you meant the word (un buen punto, a che punto siamo, que el niño coma), and French keeps "point" in phrases like "point d'accord".
-- The mini HUD now shows your latest words on a single line beside the meter while you speak, when live preview is on; it opens out in one smooth motion and never changes height.
-- The HUD now has a soft coloured glow around it, so it is easy to spot on a dark desktop; it brightens as you speak, its colours drift slowly around it, and it takes on the colour of each step while it works.
-- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Polish "kropka", are left to the formatting model to judge from the sentence, so "een goed punt" keeps its point.
-- Tell Dictator which languages you dictate in, during setup or in Settings → General, so spoken punctuation follows the right one; a mode's own spoken language still wins.
+- Tell Dictator which languages you speak, during setup or in Settings → General. They are grouped by how well your speech model hears them, and if you pick more than one you can say which you mostly use. Languages your speech model can't hear are no longer offered; any you'd already chosen stay chosen.
+- Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Spanish "punto", are judged from the sentence, so "een goed punt" keeps its point.
+- Setup now recommends speech and formatting models for your languages and your Mac's memory, says why, and downloads them from the same screen. Settings → Models shows the same recommendation when your setup differs; nothing downloads until you click Switch.
+- If your microphone is muted or sending no sound, the HUD now says so and names the microphone while you are still talking. When there was sound but no words, it names the microphone too, so you can tell if the wrong one was listening.
+- If you switch apps while dictating, your text now goes back to the app and window you started in, and the HUD shows that app's icon. Turn it off with Paste into the app you started in, in Settings → General.
 - Select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; with nothing selected, start with "spell". With Learn from my corrections on, the fix is offered as a dictionary rule.
-- A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them. Apple's model and the smaller Qwen did this to short non-English dictations.
-- When a dictation has to wait for a model to load, such as the first one after launch, the HUD now says "Loading speech model" or "Loading AI model" instead of looking stuck on Transcribing or Formatting.
-- Settings → Models marks what each model can do: a globe for the speech models that understand other languages and the AI models that format them without translating, plus reading screenshots, chat and meeting notes. Qwen 3.5 2B and Apple's model are marked as best for English.
-- The HUD has new motion: while it works, a rolling wave in the stage's colour replaces the spinner, and each stage name rolls into the next instead of the whole row being swapped. Your result inks in as it lands, with a little pop on the tick, and live preview words rise into place as you speak.
-- The live preview no longer jumps as the HUD grows: the island and the text grow together, new lines no longer squeeze in before there is room for them, and the text no longer spills outside the HUD as it closes.
-- The live preview is no longer a grey box: your words appear straight on the HUD, and the last few, which may still change, are dimmer and firm up as they settle. Older lines fade out at the top as the text scrolls.
-- Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
-- If you switch apps while dictating, your text now goes back to the app and window you started in rather than the one in front when you finish; an assistant replace returns to the app holding the selection too. While you are in another app, the HUD shows the icon of the one your text is going to. Turn it off with Paste into the app you started in, in Settings → General.
-- Settings → Usage now shows how fast each model really runs on your Mac: tokens a second, time to the first word, seconds per pass and load time for the AI models, transcription time for the speech models, and how long a dictation takes from letting go of the key to the text arriving, as typical and slow-case figures. Each Mac keeps its own figures, and if you sync several you can switch between them.
-- Settings → Usage → Performance now includes Dictator Meetings' work on the same Mac: meeting notes by kind (live, final, speaker names, coach), meeting transcription and speaker detection speeds, and cloud models' time per call. An iPhone connected to the same synced folder shows up as its own device.
+- Say "open brackets" and "close brackets" and what's between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that's what you get; say "square brackets" for [ ]. Brackets and quotes no longer pick up stray spaces or lose their partner, and just mentioning "open paren" mid-sentence leaves it as words.
+- If Dictator closes unexpectedly while formatting, your words are no longer lost: the transcript is in History the next time it opens.
+- The live preview is no longer a grey box: your words appear straight on the HUD, the last few firm up as they settle, and older lines fade out at the top. It no longer jumps or flickers as the HUD grows, and the mini HUD shows your latest words on a single line.
+- The HUD has a soft coloured glow, so it is easy to spot on a dark desktop, and new motion: a rolling wave in each step's colour replaces the spinner, and the small island lays its steps out like the large one.
+- When a dictation has to wait for a model to load, the HUD now says so instead of looking stuck on Transcribing or Formatting. The on-device AI models also load faster.
+- Dictating before the speech model has downloaded now tells you so, and shows where to get it, instead of starting a large download in the middle of a dictation. If only the formatting model is missing, you get your plain transcript.
+- A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them.
+- Formatting no longer cuts off the end of Greek dictations, or of longer ones in Czech, Slovak, Hungarian and Slovenian.
+- Whisper Turbo with the language left on Automatic now detects the language you speak. Before, it assumed English.
+- Settings → Models marks what each model can do: other languages, reading screenshots, chat and meeting notes.
+- Settings → Usage now shows your last year of dictation as a heat map, and how fast each model really runs on your Mac, including Dictator Meetings' work. If you sync several Macs or an iPhone, you can switch between them.
+- Learn from my corrections now notices a word you fixed just before sending a message.
 
 ## v2026.10.0 — 2026-10-28
 

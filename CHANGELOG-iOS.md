@@ -27,6 +27,10 @@ listing — keep entries as plain bullet lines.
 - With the Dictator keyboard, select a misheard word and spell it out, like "K-E-R-R-I-G-A-N", and the word is replaced, keeping its capitals; anywhere else, start with "spell".
 - Tidy no longer hands back a non-English dictation translated into English; when Apple's model does that, you get your words as you said them.
 - Saying "open paren" or "open quote" no longer leaves a space inside the brackets or quotes.
+- Stats now shows how fast this device transcribes, how long Tidy and Assist take, and how long a dictation takes from stopping to the text being ready, as typical and slow-case figures. With a shared folder connected, the figures also appear in Dictator's Settings → Usage on your Mac.
+
+## v2026.10.0 — 2026-10-28
+
 - The Dictator keyboard is now two short rows that leave far more of the screen to your app: Undo, Paste, Assist and the mic on top, space, return and delete below. While you talk the mic becomes the same red or violet pill as the app, a small dot shows when the mic is ready, and on iPad or the open iPhone Duo it sits as a centred band.
 - Dictator now runs on iPad, including split view, Slide Over and floating windows, and works in any orientation on iPhone and iPad. Dictate, Scratchpad and Journal are the three tabs, with History a button on Dictate and Settings a gear at the top of every tab.
 - On a wide screen, like iPad or the open iPhone Duo, History sits in a column beside Dictate and the Journal's calendar and search sit beside the day you're reading; a partly folded Duo keeps everything clear of the fold.
@@ -76,7 +80,6 @@ listing — keep entries as plain bullet lines.
 - Added a Scratchpad: a quick notes tab that syncs with the Scratchpad on your Mac when you connect a shared folder, so notes you jot on your phone show up on your Mac and vice versa. Dictate into a note with the mic (it inserts at the cursor, replaces selected text, or adds to the end), reword selected text — or the whole note — with the assistant button, or tap the keyboard button to type. Quick space, return, and delete keys let you tidy a note without the full keyboard, and an undo button (which becomes redo) reverses a dictation or reword.
 - History and Vocabulary are now top-level tabs instead of being tucked inside Settings.
 - The Dictator keyboard now uses the iOS 26 Liquid Glass look.
-- Stats now shows how fast this device transcribes, how long Tidy and Assist take, and how long a dictation takes from stopping to the text being ready, as typical and slow-case figures. With a shared folder connected, the figures also appear in Dictator's Settings → Usage on your Mac.
 
 ## v2026.6.0 — 2026-06-04
 

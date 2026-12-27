@@ -26,6 +26,7 @@ screens, not dictation.
     • Choose the languages you dictate in, and see how well each one works.
     • Say punctuation in your own language: "Klammer auf", "virgule", "przecinek".
     • Misheard a word? Select it and spell it out with the Dictator keyboard, like K-E-R-R-I-G-A-N.
+    • Say "open brackets" and "close brackets", and what's between them is bracketed.
     • Tidy no longer hands back a dictation translated into English.
 
 ## Promotional text (170 characters at most)

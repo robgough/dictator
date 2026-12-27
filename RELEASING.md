@@ -96,7 +96,7 @@ That triggers `.github/workflows/release.yml`. The workflow will:
 
 End users running an older version see the update offer the next time Sparkle's scheduled check runs (or when they click *Check for Updates…* in the menu bar).
 
-For a dry run without pushing a tag, use the *Run workflow* button on the Actions tab and pass the version manually.
+There is no dry run: the *Run workflow* button on the Actions tab publishes too (it creates the GitHub Release and updates the appcast and site), so only use it to release. To rehearse, build the Release configuration locally and run the scripts in `.github/scripts/` against a copy.
 
 ## Releasing both apps together
 
@@ -124,7 +124,7 @@ The `meetings-v*` prefix routes the push to the `release-meetings` job instead o
 6. Appends the entry to `docs/appcast-meetings.xml` and versions `CHANGELOG-Meetings.md`.
 7. Updates the Dictator Meetings download anchor on the marketing site and pushes everything back to `main`.
 
-For a dry run, use *Run workflow* on the Actions tab, pick **meetings** from the `app` dropdown, and pass the version manually.
+As above, the *Run workflow* button (with **meetings** picked) publishes for real; it is not a dry run.
 
 ## Version numbering
 
