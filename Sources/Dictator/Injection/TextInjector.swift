@@ -19,8 +19,11 @@ final class TextInjector {
     /// element's selection range is captured before the paste and re-set
     /// afterwards to cover the just-inserted text — so the user can immediately
     /// reprompt or tweak what the assistant produced.
+    ///
+    /// `keepOnClipboard` skips putting the old clipboard back, for a paste
+    /// that might not have landed.
     @discardableResult
-    func deliver(text: String, selectAfterPaste: Bool = false, pressReturnAfter: Bool = false) -> DeliveryResult {
+    func deliver(text: String, selectAfterPaste: Bool = false, pressReturnAfter: Bool = false, keepOnClipboard: Bool = false) -> DeliveryResult {
         let pasteboard = NSPasteboard.general
 
         // Capture previous clipboard so we can restore it after a successful paste.
@@ -68,7 +71,7 @@ final class TextInjector {
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                guard !previous.isEmpty else { return }
+                guard !keepOnClipboard, !previous.isEmpty else { return }
                 pasteboard.clearContents()
                 for (type, value) in previous {
                     pasteboard.setString(value, forType: type)
@@ -179,42 +182,109 @@ final class TextInjector {
         return AXIsProcessTrusted()
     }
 
-    /// Whether the system-wide focused UI element is an editable text input.
-    /// Used by the assistant pipeline to decide whether a `MODE: REPLACE` reply
-    /// should actually paste (text input focused) or fall back to DRAFT-style
-    /// clipboard-only delivery (nothing useful to paste into — e.g. a browser
-    /// viewing a page with no input focused).
-    static func focusedElementIsEditableText() -> Bool {
-        guard hasAccessibilityPermission() else { return false }
-        let systemWide = AXUIElementCreateSystemWide()
-        var focusedRef: CFTypeRef?
-        let err = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef)
-        guard err == .success, let focused = focusedRef else { return false }
-        let element = focused as! AXUIElement
+    /// Whether a paste would land in something the user can type in.
+    enum PasteTarget: Equatable {
+        case editable
+        /// Accessibility can't say, but the app offers Paste. Worth trying
+        /// over a selection, as long as the text also stays on the clipboard.
+        case unsure
+        case none
+    }
 
-        var roleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
-        let role = roleRef as? String
-
-        let editableRoles: Set<String> = [
-            kAXTextFieldRole as String,
-            kAXTextAreaRole as String,
-            kAXComboBoxRole as String,
-        ]
-        if let role, editableRoles.contains(role) { return true }
-
-        // Some apps expose search fields / web inputs via a subrole rather than
-        // a distinct role — fall through to the subrole check before giving up.
-        var subroleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleRef)
-        if let subrole = subroleRef as? String {
-            let editableSubroles: Set<String> = [
-                kAXSearchFieldSubrole as String,
-                kAXSecureTextFieldSubrole as String,
-            ]
-            if editableSubroles.contains(subrole) { return true }
+    /// Used before pasting an assistant reply, so it doesn't land in a URL bar
+    /// or nowhere at all.
+    ///
+    /// - Text fields say so by role.
+    /// - Apple Mail's message body is a whole web page made editable, so its
+    ///   role is the page's. It's told from a received message by its value
+    ///   being settable. (`scratch/paste-target-check` has the readings.)
+    /// - A web view answers "nothing focused" the first time anyone asks, so
+    ///   that answer is only believed once it has stuck for a moment.
+    static func pasteTarget() async -> PasteTarget {
+        guard hasAccessibilityPermission() else { return .none }
+        var element = focusedElement()
+        for _ in 0..<8 where element == nil {
+            try? await Task.sleep(for: .milliseconds(50))
+            element = focusedElement()
         }
-        return false
+        let target = pasteTarget(for: element)
+        if target != .editable { MicLog.log("Paste target \(target): \(focusedElementSummary())") }
+        return target
+    }
+
+    private static func pasteTarget(for element: AXUIElement?) -> PasteTarget {
+        guard let element else { return pasteMenuItemEnabled() == true ? .unsure : .none }
+        let role = string(element, kAXRoleAttribute) ?? ""
+        if [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) {
+            // A read-only text view has the same role as an editable one.
+            let readOnly = role == kAXTextAreaRole && !isSettable(element, kAXValueAttribute)
+                && pasteMenuItemEnabled() == false
+            return readOnly ? .none : .editable
+        }
+        if [kAXSearchFieldSubrole, kAXSecureTextFieldSubrole].contains(string(element, kAXSubroleAttribute) ?? "") {
+            return .editable
+        }
+        if isSettable(element, kAXSelectedTextAttribute) { return .editable }
+        // Browsers give an editable box inside a page its own text role, so a
+        // focused page that can't be set is one that's only being read.
+        if role == "AXWebArea" { return isSettable(element, kAXValueAttribute) ? .editable : .none }
+        return pasteMenuItemEnabled() == true ? .unsure : .none
+    }
+
+    private static func focusedElement() -> AXUIElement? {
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 0.5)
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &ref) == .success,
+              let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        return (ref as! AXUIElement)
+    }
+
+    private static func string(_ element: AXUIElement, _ name: String) -> String? {
+        var v: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, name as CFString, &v)
+        return v as? String
+    }
+
+    private static func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
+        var b = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(element, name as CFString, &b) == .success && b.boolValue
+    }
+
+    /// What Accessibility says about the focused element, without any of its
+    /// text. Logged when a paste is refused, so "why didn't it paste?" has an
+    /// answer.
+    static func focusedElementSummary() -> String {
+        let menu = pasteMenuItemEnabled().map(String.init) ?? "none"
+        let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+        guard let element = focusedElement() else { return "\(app), nothing focused, paste menu \(menu)" }
+        return "\(app), role \(string(element, kAXRoleAttribute) ?? "-") \(string(element, kAXSubroleAttribute) ?? "-"), "
+            + "settable value \(isSettable(element, kAXValueAttribute)) "
+            + "selected text \(isSettable(element, kAXSelectedTextAttribute)), paste menu \(menu)"
+    }
+
+    /// Whether the front app has its Paste (⌘V) menu item enabled. An AppKit
+    /// app asks its focused view, so it's off in a received message and on in
+    /// a draft. Chromium apps leave it on everywhere. nil when there's no such
+    /// item.
+    private static func pasteMenuItemEnabled() -> Bool? {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        func value(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+        }
+        func children(_ e: AXUIElement) -> [AXUIElement] { value(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        guard let bar = value(app, kAXMenuBarAttribute) else { return nil }
+        for menu in children(bar as! AXUIElement).flatMap(children) {
+            for item in children(menu)
+            where (value(item, kAXMenuItemCmdCharAttribute) as? String)?.uppercased() == "V"
+                && (value(item, kAXMenuItemCmdModifiersAttribute) as? Int) == 0 {
+                return value(item, kAXEnabledAttribute) as? Bool
+            }
+        }
+        return nil
     }
 
     /// Pre-paste capture of the focused text element and its current selection

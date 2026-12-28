@@ -3235,12 +3235,18 @@ final class Pipeline {
                     note = reason
                     break
                 }
-                // Only synthesise ⌘V if the focused element is actually an editable
-                // text input. Otherwise the paste would land somewhere unintended —
-                // a URL bar, a search box on a web page the user wasn't typing
-                // into, or simply nowhere at all. Fall back to DRAFT-style
-                // clipboard + window so the user can read and place it themselves.
-                if !TextInjector.focusedElementIsEditableText() {
+                // Only synthesise ⌘V where it can land. Otherwise the paste would
+                // go somewhere unintended (a search box the user wasn't typing
+                // into) or nowhere at all. Fall back to DRAFT-style clipboard +
+                // window so the user can read and place it themselves.
+                // `pasteTarget` may ask whether the app offers Paste, which it
+                // only does with text on the clipboard.
+                if NSPasteboard.general.string(forType: .string) == nil {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                }
+                let target = await TextInjector.pasteTarget()
+                if target == .none || (target == .unsure && !hadSelection) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                     pasted = false
@@ -3252,10 +3258,10 @@ final class Pipeline {
                 // overwrites a selection if one exists, or just inserts otherwise.
                 // selectAfterPaste keeps the just-inserted text selected so the
                 // user can immediately reprompt the assistant on it.
-                switch injector.deliver(text: text, selectAfterPaste: true) {
+                switch injector.deliver(text: text, selectAfterPaste: true, keepOnClipboard: target == .unsure) {
                 case .pasted:
                     pasted = true
-                    note = hadSelection ? "Replaced selection" : "Inserted"
+                    note = target == .unsure ? "Pasted, and on your clipboard" : hadSelection ? "Replaced selection" : "Inserted"
                 case .copiedOnly(let reason):
                     pasted = false
                     note = reason

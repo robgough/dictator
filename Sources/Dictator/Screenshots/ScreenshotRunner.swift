@@ -605,6 +605,7 @@ enum ScreenshotRunner {
         ModelManager.shared.refreshCachedStates()
         filmHUDController = DictationHUDController(state: state)
 
+        let filmInjector = TextInjector()
         let center = DistributedNotificationCenter.default()
         func tell(_ message: String) {
             center.postNotificationName(.init("net.robgough.Dictator.film.state"), object: message,
@@ -618,6 +619,12 @@ enum ScreenshotRunner {
                 case "dictate-up": state.pipeline.finishRecording()
                 case "assist-down": state.pipeline.startAssistant()
                 case "assist-up": state.pipeline.finishAssistant()
+                case "replace":  // the delivery half of Assistant Mode, for scratch/paste-target-check
+                    Task { @MainActor in
+                        let target = await TextInjector.pasteTarget()
+                        if target == .editable { filmInjector.deliver(text: "REPLACED", selectAfterPaste: true) }
+                        tell("replaced|\(target)|\(TextInjector.focusedElementSummary())")
+                    }
                 case "quit": exit(0)
                 default: break
                 }

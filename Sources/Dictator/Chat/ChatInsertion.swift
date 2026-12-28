@@ -116,7 +116,7 @@ final class ChatInsertion {
 
         // The same guard Assistant Mode uses. Without it the paste can land in
         // a URL bar or a search field the user wasn't typing in.
-        guard TextInjector.focusedElementIsEditableText() else {
+        guard await TextInjector.pasteTarget() == .editable else {
             return finish(.copiedOnly(
                 reason: "No text field focused in \(name) — copied instead"))
         }
