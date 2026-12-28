@@ -24,7 +24,7 @@ mkdir -p "$S"
 # Puts the last take on the site; films nothing.
 if [ -n "${PLACE:-}" ]; then
   cp "$S/dictator-demo.mp4" docs/media/dictator-demo.mp4
-  ffmpeg -v error -y -ss "${POSTER_AT:-9}" -i "$S/dictator-demo.mp4" -frames:v 1 -q:v 3 docs/media/dictator-demo-poster.jpg
+  ffmpeg -v error -y -ss "${POSTER_AT:-11.6}" -i "$S/dictator-demo.mp4" -frames:v 1 -q:v 3 docs/media/dictator-demo-poster.jpg
   exit 0
 fi
 set -a; . ./.env; set +a
