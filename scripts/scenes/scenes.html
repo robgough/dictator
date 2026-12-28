@@ -147,7 +147,7 @@
   </div>
 </div>
 
-<div class="scene" id="today" style="width:1320px;height:820px">
+<div class="scene" id="today" style="width:1090px;height:720px">
   <style>
     #day { position: absolute; top: 40px; left: 0; right: 0; bottom: 0; }
     #day hr { position: absolute; left: 58px; right: 0; margin: 0; border: 0; border-top: 1px solid #0001; }
@@ -156,7 +156,7 @@
     #day small { display: block; font-weight: 400; }
   </style>
   <div class="bar"><b>Dictator Meetings</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span id="clock"></span></div>
-  <div class="win" style="left:1010px;top:48px;width:290px;height:730px">
+  <div class="win" style="left:832px;top:46px;width:236px;height:634px">
     <div class="title"><i></i><i></i><i></i>Calendar</div>
     <div id="day"></div>
   </div>
@@ -169,7 +169,7 @@
     const now = new Date(), min = 60e3, start = new Date(Math.ceil((now.getTime() + 10 * min) / (5 * min)) * 5 * min);
     const at = (h, m) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
     const plus = m => new Date(start.getTime() + m * min), hm = d => d.toTimeString().slice(0, 5);
-    const first = 8, slot = 62, y = d => (d.getHours() + d.getMinutes() / 60 - first) * slot + 14;
+    const first = 8, slot = 53, y = d => (d.getHours() + d.getMinutes() / 60 - first) * slot + 14;
     document.getElementById("clock").textContent = hm(now);
     const day = document.getElementById("day");
     for (let h = first; h < 19; h++) day.innerHTML += `<hr style="top:${(h - first) * slot + 14}px"><span style="top:${(h - first) * slot + 5}px">${String(h).padStart(2, 0)}:00</span>`;

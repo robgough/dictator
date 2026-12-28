@@ -14,7 +14,7 @@ keep entries as plain bullet lines.
 
 ## Unreleased
 
-_No changes yet._
+- Demo mode has a new cast of made-up people and companies.
 
 ## v2026.12.0 — 2026-12-28
 

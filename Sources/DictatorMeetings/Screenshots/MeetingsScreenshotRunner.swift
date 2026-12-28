@@ -176,10 +176,10 @@ enum MeetingsScreenshotRunner {
             NSLog("[Screenshot] No Meetings window")
             exit(1)
         }
-        if ScreenshotScene.current != nil, ["notes", "coach"].contains(ScreenshotMode.shot) {
+        if ScreenshotScene.current != nil, ["notes", "coach", "today"].contains(ScreenshotMode.shot) {
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
-            // The list and the document are what these two are about.
+            // These are about what's in the window, not the way around it.
             func splitController(in view: NSView) -> NSSplitViewController? {
                 if let found = (view as? NSSplitView)?.delegate as? NSSplitViewController,
                    found.splitViewItems.first?.behavior == .sidebar { return found }

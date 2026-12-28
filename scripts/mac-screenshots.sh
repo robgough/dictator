@@ -145,7 +145,7 @@ scene_for() {
     companion)       echo "call 752,150" ;;
     notes)           echo "notes 28,48,760,660" ;;
     coach)           echo "plain -289,40,1089,600" ;;
-    today)           echo "today 24,48,960,730" ;;
+    today)           echo "today 22,46,792,634" ;;
   esac
 }
 # Pictures are taken as if it were early afternoon, whenever they're taken:

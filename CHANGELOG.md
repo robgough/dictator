@@ -15,6 +15,7 @@ entries as plain bullet lines.
 
 - The live preview no longer blinks out and fades back in when Dictator changes its mind about an earlier word: only that word changes.
 - New installs now show the bottom pill while you dictate, instead of the notch island. If you already use Dictator, yours stays as it is; choose any style in Settings → General.
+- Demo mode has a new cast of made-up people and companies.
 
 ## v2026.12.0 — 2026-12-28
 

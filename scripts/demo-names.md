@@ -10,13 +10,13 @@ In use:
 - Charlie Greig, the user
 - Joanna Henshaw and Callum Vincent, colleagues
 - Tina Wickens, a colleague
+- Nichola Rhodes, Kayleigh Calvert and Roger Coxon, in passing
 - Andrea Waddington, the client contact
 - Laverick Freight, the client (nothing by that name on Companies House, December 2026)
 - Tranmoor, the product (likewise)
 
-Spare: Nichola Rhodes, Kayleigh Calvert, Roger Coxon.
-
 Drawn but not looked up yet: Vanessa Buckley, John Sharples.
 
-"Callum" and "Tina" are spoken in the homepage video; Parakeet spelt both right
-at three speeds. Check any name that has to be spoken before using it.
+"Callum" and "Roger" are spoken in the homepage video. "Tina" passed a test from a
+sound file but came out as "Pina" through the speakers and microphone, so check
+a spoken name by filming it.
