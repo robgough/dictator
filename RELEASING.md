@@ -126,6 +126,16 @@ The `meetings-v*` prefix routes the push to the `release-meetings` job instead o
 
 As above, the *Run workflow* button (with **meetings** picked) publishes for real; it is not a dry run.
 
+## Cutting an iPhone and iPad release
+
+Not on GitHub Actions: archive locally, then upload with an App Store Connect API key. It must be an **Admin** key (App Store signing uses Apple's cloud-managed certificate, which lesser roles can't); Xcode doesn't need to be signed in.
+
+1. Bump `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` for all three iOS targets in `project.yml` (every upload needs a new build number), then `./gen`.
+2. `xcodebuild -scheme DictatorIOS -configuration Release -destination 'generic/platform=iOS' -archivePath <path> archive`
+3. `xcodebuild -exportArchive -archivePath <path> -exportOptionsPlist <plist> -exportPath <dir> -allowProvisioningUpdates -authenticationKeyPath … -authenticationKeyID … -authenticationKeyIssuerID …`, where the plist has `method` = `app-store-connect` and `destination` = `upload`.
+4. In App Store Connect (or through its API): create the version, fill in What's New, attach the build, and add the screen recording again. The review notes carry over from the last version; the recording doesn't. See `docs/plans/ios-background-review.md`.
+5. After it ships, move the `## Unreleased` notes in `CHANGELOG-iOS.md` under the version by hand.
+
 ## Version numbering
 
 Calendar versioning: `YYYY.MONTH.PATCH`. MONTH bumps when you cut a release in a new calendar month; PATCH increments for bugfixes within the same month. `MARKETING_VERSION` is derived from the tag — push `v2026.5.1` and you get `2026.5.1`. `CURRENT_PROJECT_VERSION` (the build number) is the GitHub Actions run number, which monotonically increases — Sparkle uses this to compare which build is newer when two builds share a marketing version.
