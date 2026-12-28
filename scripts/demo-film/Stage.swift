@@ -13,9 +13,13 @@ let out = URL(fileURLWithPath: env["STAGE_OUT"]!)
 let dictatorPID = pid_t(env["STAGE_DICTATOR_PID"]!)!
 let audio = URL(fileURLWithPath: env["STAGE_AUDIO"]!)
 let speaker = env["STAGE_SPEAKER"] ?? ""
-/// Points, 1:1 with the video at 2x. The top edge is the screen's top edge.
-let frame = CGSize(width: 860, height: 640)
-
+/// Points, 1:1 with the video at 2x. For the island HUDs the top edge is the
+/// screen's; for the bottom ones the frame sits around where the HUD appears.
+let bottomHUD = ["pill", "mini"].contains(env["STAGE_HUD"] ?? "")
+// Top to bottom for the pill: 28, caption 46, 24, email 300, 36, the pill at
+// its tallest (three lines, about 108), 48.
+let frame = CGSize(width: 860, height: bottomHUD ? 590 : 640)
+let mailHeight: CGFloat = bottomHUD ? 300 : 336
 final class Key: NSWindow { override var canBecomeKey: Bool { true }; override var canBecomeMain: Bool { true } }
 final class Flipped: NSView { override var isFlipped: Bool { true } }
 
@@ -24,6 +28,9 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
     let keycap = NSTextField(labelWithString: "fn"), caption = NSTextField(labelWithString: ""), cap = NSView(), chip = NSView()
     var stream: SCStream?, recording: SCRecordingOutput?
     var state = "", waiters: [(String) -> Bool] = []
+    let gradient = CAGradientLayer()
+    /// The film's top edge, in points down from the top of the screen.
+    var top: CGFloat = 0
     let bus = DistributedNotificationCenter.default()
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -48,7 +55,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         // Covers the whole screen, menu bar included, but sits below the HUD.
         backdrop = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         let root = Flipped(frame: CGRect(origin: .zero, size: screen.frame.size)); root.wantsLayer = true
-        let g = CAGradientLayer(); g.frame = CGRect(x: root.bounds.midX - frame.width / 2, y: 0, width: frame.width, height: frame.height)
+        let g = gradient; g.frame = CGRect(x: root.bounds.midX - frame.width / 2, y: 0, width: frame.width, height: frame.height)
         g.colors = [NSColor(srgbRed: 0.55, green: 0.63, blue: 0.93, alpha: 1), NSColor(srgbRed: 0.72, green: 0.66, blue: 0.93, alpha: 1), NSColor(srgbRed: 0.96, green: 0.78, blue: 0.76, alpha: 1)].map(\.cgColor)
         g.startPoint = .zero; g.endPoint = CGPoint(x: 1, y: 1)
         root.layer!.backgroundColor = NSColor(srgbRed: 0.6, green: 0.62, blue: 0.85, alpha: 1).cgColor
@@ -67,22 +74,22 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
 
         // Borderless with a drawn title bar: macOS swaps a real window's
         // traffic lights for a "being shared" badge while it's recorded.
-        mail = Key(contentRect: CGRect(x: 0, y: 0, width: 660, height: 336), styleMask: .borderless, backing: .buffered, defer: false)
+        mail = Key(contentRect: CGRect(x: 0, y: 0, width: 660, height: mailHeight), styleMask: .borderless, backing: .buffered, defer: false)
         mail.isOpaque = false; mail.backgroundColor = .clear; mail.hasShadow = true
-        let shell = Flipped(frame: CGRect(x: 0, y: 0, width: 660, height: 336)); shell.wantsLayer = true
+        let shell = Flipped(frame: CGRect(x: 0, y: 0, width: 660, height: mailHeight)); shell.wantsLayer = true
         shell.layer!.backgroundColor = NSColor.white.cgColor; shell.layer!.cornerRadius = 14; shell.layer!.masksToBounds = true
         for (i, colour) in [NSColor(srgbRed: 1, green: 0.37, blue: 0.34, alpha: 1), NSColor(srgbRed: 1, green: 0.74, blue: 0.18, alpha: 1), NSColor(srgbRed: 0.16, green: 0.79, blue: 0.25, alpha: 1)].enumerated() {
             let dot = NSView(frame: CGRect(x: 16 + i * 22, y: 13, width: 13, height: 13)); dot.wantsLayer = true; dot.layer!.cornerRadius = 6.5; dot.layer!.backgroundColor = colour.cgColor; shell.addSubview(dot)
         }
         let title = label("New Message", 13, .semibold, NSColor(white: 0.25, alpha: 1)); title.setFrameOrigin(CGPoint(x: 330 - title.frame.width / 2, y: 11)); shell.addSubview(title)
-        let c = Flipped(frame: CGRect(x: 0, y: 36, width: 660, height: 300)); shell.addSubview(c)
+        let c = Flipped(frame: CGRect(x: 0, y: 36, width: 660, height: mailHeight - 36)); shell.addSubview(c)
         for (i, row) in [("To:", "Priya Shah"), ("Subject:", "Planning meeting")].enumerated() {
             let y = CGFloat(12 + i * 36)
             let a = label(row.0, 14, .regular, .secondaryLabelColor), b = label(row.1, 14, .regular, .labelColor)
             a.setFrameOrigin(CGPoint(x: 22, y: y)); b.setFrameOrigin(CGPoint(x: 26 + a.frame.width, y: y)); c.addSubview(a); c.addSubview(b)
             let line = NSView(frame: CGRect(x: 22, y: y + 27, width: 616, height: 1)); line.wantsLayer = true; line.layer!.backgroundColor = NSColor(white: 0.9, alpha: 1).cgColor; c.addSubview(line)
         }
-        text = NSTextView(frame: CGRect(x: 16, y: 90, width: 628, height: 200))
+        text = NSTextView(frame: CGRect(x: 16, y: 90, width: 628, height: mailHeight - 136))
         text.font = .systemFont(ofSize: 20); text.isRichText = false; text.drawsBackground = false
         text.isAutomaticSpellingCorrectionEnabled = false; text.isContinuousSpellCheckingEnabled = false; text.isGrammarCheckingEnabled = false
         text.isAutomaticTextCompletionEnabled = false; text.inlinePredictionType = .no
@@ -95,11 +102,30 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
 
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
         backdrop.orderFrontRegardless()
-        mail.setFrameOrigin(CGPoint(x: screen.frame.midX - 330, y: screen.frame.maxY - 190 - mail.frame.height))
+        if bottomHUD { top = screen.frame.height - frame.height - 80 }
+        layout()
         mail.makeKeyAndOrderFront(nil); mail.makeFirstResponder(text)
         NSApp.activate(ignoringOtherApps: true)
-        CGWarpMouseCursorPosition(CGPoint(x: screen.frame.midX, y: screen.frame.height - 40))
+        CGWarpMouseCursorPosition(CGPoint(x: screen.frame.midX, y: bottomHUD ? 40 : screen.frame.height - 40))
         show("fn", "Hold a key and talk", down: false)
+    }
+
+    func layout() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        gradient.frame.origin.y = top
+        CATransaction.commit()
+        mail.setFrameOrigin(CGPoint(x: screen.frame.midX - 330, y: screen.frame.maxY - top - (bottomHUD ? 98 : 190) - mail.frame.height))
+    }
+
+    /// Frames the film around the HUD's own window, wherever the Dock put it.
+    func follow() {
+        guard bottomHUD, let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return }
+        let huds = all.filter { $0[kCGWindowOwnerPID as String] as? pid_t == dictatorPID }.compactMap { CGRect(dictionaryRepresentation: $0[kCGWindowBounds as String] as! CFDictionary) }
+        guard let hud = huds.max(by: { $0.width * $0.height < $1.width * $1.height }) else { return }
+        print("STAGE hud window", hud)
+        // The canvas runs 20 below the shape, for its shadow (shadowBleed).
+        top = min(hud.maxY - 20 + 48, screen.frame.height) - frame.height
+        layout()
     }
 
     func show(_ key: String, _ words: String, down: Bool) {
@@ -110,7 +136,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         cap.layer!.borderColor = NSColor(white: 0, alpha: 0.18).cgColor; keycap.textColor = down ? .white : NSColor(white: 0.13, alpha: 1)
         caption.setFrameOrigin(CGPoint(x: w + 20, y: 13))
         let total = w + 38 + caption.frame.width
-        chip.frame = CGRect(x: chip.superview!.bounds.midX - total / 2, y: frame.height - 74, width: total, height: 46)
+        chip.frame = CGRect(x: chip.superview!.bounds.midX - total / 2, y: top + (bottomHUD ? 28 : frame.height - 74), width: total, height: 46)
     }
 
     func until(_ prefix: String, seconds: Double) async throws -> String {
@@ -137,7 +163,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         let id = screen.deviceDescription[.init("NSScreenNumber")] as! CGDirectDisplayID
         let filter = SCContentFilter(display: content.displays.first { $0.displayID == id }!, including: apps, exceptingWindows: [])
         let c = SCStreamConfiguration()
-        c.sourceRect = CGRect(x: screen.frame.width / 2 - frame.width / 2, y: 0, width: frame.width, height: frame.height)
+        c.sourceRect = CGRect(x: screen.frame.width / 2 - frame.width / 2, y: top, width: frame.width, height: frame.height)
         c.width = Int(frame.width * 2); c.height = Int(frame.height * 2); c.showsCursor = false
         c.minimumFrameInterval = CMTime(value: 1, timescale: 60); c.colorSpaceName = CGColorSpace.sRGB
         let s = SCStream(filter: filter, configuration: c, delegate: self)
@@ -153,7 +179,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         // One of each off camera: a cold first pass takes seconds, and this is
         // what the app is like the rest of the day.
         show("fn", "Warming up", down: false)
-        send("dictate-down"); _ = try await until("recording", seconds: 10); try await pause(0.3); try await play("dictate.wav")
+        send("dictate-down"); _ = try await until("recording", seconds: 10); follow(); try await pause(0.3); try await play("dictate.wav")
         send("dictate-up"); _ = try await until("done", seconds: 60); _ = try await until("idle", seconds: 15)
         text.setSelectedRange(NSRange(location: 0, length: (text.string as NSString).length))
         send("assist-down"); _ = try await until("recording", seconds: 10); try await pause(0.3); try await play("assist.wav")

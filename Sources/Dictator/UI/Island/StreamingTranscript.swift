@@ -13,8 +13,7 @@ import SwiftUI
 /// animate every adjustment individually:
 ///   • a word that survives a snapshot keeps its identity and SLIDES to its new
 ///     position when the line reflows (it never flashes),
-///   • a word that's replaced cross-fades — the old one fades out fast while the
-///     new one fades in,
+///   • a word that's revised changes in place, without leaving the line,
 ///   • a freshly-spoken word fades in at the end.
 /// Only what actually changed moves, so the bulk of the text sits still.
 ///
@@ -89,7 +88,14 @@ struct StreamingTranscript: View {
                     // out of the display list, so a wrap that starts while
                     // it's held doesn't slide it, and it fades in at its
                     // final spot ahead of the line still on its way up.
+                    // A revised word swaps, with no crossfade: that drew the
+                    // old and new spellings on top of each other.
+                    .contentTransition(.identity)
                     .opacity(hidden ? 0.001 : alpha)
+                    // The word moves as one with its line. Without this, new
+                    // text is drawn straight at its final spot, so a word
+                    // revised during a wrap left its line behind.
+                    .geometryGroup()
                     // Opacity from the word's place in the scroll viewport:
                     // a layer property, so it costs no offscreen pass (unlike
                     // a gradient mask over the whole view).
@@ -157,22 +163,18 @@ struct StreamingTranscript: View {
             return
         }
 
-        // The unchanged head and tail keep their tokens — and thus their
-        // identity, so they only ever slide. Everything between is the churn:
-        // re-id it so the old words fade out and the new ones fade in.
-        var p = 0
-        while p < newWords.count, p < oldWords.count, newWords[p] == oldWords[p] { p += 1 }
-        var s = 0
-        while s < newWords.count - p, s < oldWords.count - p,
-              newWords[newWords.count - 1 - s] == oldWords[oldWords.count - 1 - s] { s += 1 }
-
+        // Words that survive keep their identity, so they only ever slide; a
+        // revised word swaps its text in place; only extra words are new.
+        let kept = TranscriptAlignment.sources(old: oldWords, new: newWords)
         var result: [Token] = []
-        result.append(contentsOf: tokens.prefix(p))
-        for w in newWords[p..<(newWords.count - s)] {
-            result.append(Token(id: nextID, text: w))
-            nextID += 1
+        for (word, source) in zip(newWords, kept) {
+            if let source {
+                result.append(Token(id: tokens[source].id, text: word))
+            } else {
+                result.append(Token(id: nextID, text: word))
+                nextID += 1
+            }
         }
-        result.append(contentsOf: tokens.suffix(s))
 
         withAnimation(Self.reflow) {
             tokens = result

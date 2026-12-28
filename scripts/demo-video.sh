@@ -51,9 +51,9 @@ trap 'pkill -f "$APP/Contents/MacOS/Dictator" 2>/dev/null || true; rm -rf "$DATA
 rm -f "$S/take.mov"
 # `open`, so macOS treats the copy as Dictator itself when it checks permissions.
 open -n -g "$APP" --stderr "$S/dictator.log" --env DICTATOR_SCREENSHOT=live-demo --env DICTATOR_SCREENSHOT_DATA="$DATA" \
-  --env DICTATOR_FILM_MIC="$MIC" --env DICTATOR_HUD_STYLE="${HUD:-island}" --env DICTATOR_FILM_POLISHED=1 --env DICTATOR_FILM_LLM="${LLM:-mlx-community/Qwen3.5-9B-4bit}"
+  --env DICTATOR_FILM_MIC="$MIC" --env DICTATOR_HUD_STYLE="${HUD:-pill}" --env DICTATOR_FILM_POLISHED=1 --env DICTATOR_FILM_LLM="${LLM:-mlx-community/Qwen3.5-9B-4bit}"
 for _ in $(seq 50); do PID=$(pgrep -f "$APP/Contents/MacOS/Dictator" || true); [ -n "$PID" ] && break; sleep 0.1; done
-STAGE_OUT="$S/take.mov" STAGE_DICTATOR_PID="$PID" STAGE_AUDIO="$S" STAGE_SPEAKER="$UID_OUT" ${REHEARSE:+env STAGE_REHEARSE=1} "$S/Stage" | tee "$S/stage.log"
+STAGE_HUD="${HUD:-pill}" STAGE_OUT="$S/take.mov" STAGE_DICTATOR_PID="$PID" STAGE_AUDIO="$S" STAGE_SPEAKER="$UID_OUT" ${REHEARSE:+env STAGE_REHEARSE=1} "$S/Stage" | tee "$S/stage.log"
 [ -z "${REHEARSE:-}" ] || exit 0
 
 # Yes to 30 fps: the page has always used it, and it halves the file.
