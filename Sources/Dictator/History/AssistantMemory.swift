@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import Observation
 #if canImport(AppKit)
 import AppKit
@@ -261,6 +262,46 @@ final class AssistantMemory {
         let word = s.prefix(while: { $0.isLetter })
         guard !word.isEmpty, word.count <= 24, s.dropFirst(word.count).first == "," else { return nil }
         return word.count
+    }
+
+    // MARK: - Was the model really told this?
+
+    /// Ways of telling the assistant something that lasts, as opposed to
+    /// asking for one piece of writing.
+    private nonisolated static let tellingPatterns = [
+        #"\b(always|never|usually|normally|from now on|in (the )?future|going forward|remember|for reference)\b"#,
+        #"\bi (really |much |just )?(prefer|like|love|hate|dislike|(don't|do not|can't) (like|stand|want you)|live|work|run|own)\b"#,
+        #"\b(call|name) (me|you|yourself)\b|\b(my|your|her|his|their) name\b|\byou a name\b|\byou're called\b"#,
+        #"\b(spelled|spelt)\b|\bwith (a|an|one|two) [a-z]{1,2}('?s)?\b"#,
+        #"\bmy (\p{L}[\p{L}'-]* ){1,3}(is|are)\b|\bmy \p{L}[\p{L}-]*'s (called )?\p{L}+|\bi('m| am) (a|an|the|called)\b"#,
+        #"\b(stop|quit) (being|saying|using|adding|calling)\b|\b(be|sound) (more|less|a bit)\b.*\bwith me\b|\byou('re| are) (too|being)\b"#,
+    ]
+    /// What the user wants said to somebody else, up to the next pause:
+    /// "tell her my train is late" is the message, not a fact to keep.
+    private nonisolated static let reportedSpeech =
+        #"\b(say|says|saying|tell|telling|ask|asking|explain|explaining|mention|mentioning|let (him|her|them|\p{L}+) know)\b[^,.;:!?—–]*"#
+
+    /// Whether a fact from the model's `REMEMBER:` line is something the user
+    /// said. Small models add one to about half of all requests, whatever the
+    /// prompt says: the task restated ("Shorter text preferred"), or the
+    /// prompt's own examples. Each would then steer every later request.
+    ///
+    /// The fact has to share a word with the instruction and, in English, the
+    /// instruction has to sound like telling rather than asking. In other
+    /// languages the shared word decides alone.
+    nonisolated static func wasTold(_ fact: String, in instruction: String) -> Bool {
+        let said = instruction.lowercased().replacingOccurrences(of: "’", with: "'")
+        func stems(_ s: String) -> Set<String> {
+            Set(s.lowercased().split { !$0.isLetter }.filter { $0.count >= 3 }.map { String($0.prefix(5)) })
+                .subtracting(["the", "and", "you", "your", "user", "for", "not", "with", "are", "this", "that", "name", "use", "uses"])
+        }
+        guard !stems(fact).isDisjoint(with: stems(said)) else { return false }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(instruction)
+        let english = recognizer.languageHypotheses(withMaximum: 5)[.english] ?? 0
+        guard english > 0.2 else { return true }
+        let own = said.replacingOccurrences(of: reportedSpeech, with: " ", options: .regularExpression)
+        return tellingPatterns.contains { own.range(of: $0, options: .regularExpression) != nil }
     }
 
     // MARK: - Text normalisation

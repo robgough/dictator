@@ -396,6 +396,11 @@ Several files moved from Application Support to the synced folder and are migrat
   for the other with every wording: Gemma 4 E4B copied 8 of 21 replies and
   summaries that way and 21 of 21 this way. Meetings' prompt and prompts people
   wrote themselves still use REPLACE/DRAFT, so the parser takes both.
+- `assistant-memory-check/` — the memory store, the "remember that…" command, and
+  (`told/`, compiled with the shipping `AssistantMemory.swift`) `wasTold`, which
+  drops the model's `REMEMBER:` line unless the user said it. Small models added
+  one to about half of 46 ordinary requests, prompt examples included.
+  `REMEMBER=1` on `assistant-mode-check` prints them; feed that to `told/`.
 - `tool-call-check/` — per model: is the tool-call format inferred, does it emit a parseable call with the right arguments, and does it *stop* calling once fed a result. **Run this before setting `chatCapable`.** Takes a list of repo ids and downloads anything missing. Also runs the tool-list conditions (2 / 60 / find_tools / index + find_tools) that set `ChatToolset.deferAboveToolCount` — re-run it before changing that threshold.
 - `clock-anaphora-check/` — renders the chat prompt four ways (clock prefixed,
   suffixed, suffixed-and-labelled, absent) against scenarios that need the clock

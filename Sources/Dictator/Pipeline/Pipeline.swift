@@ -3177,7 +3177,8 @@ final class Pipeline {
         // The model's own `REMEMBER:` line, if it emitted one. Parsed off the
         // output by `LLMTextUtilities.parseAssistant`, so `text` above is
         // already clean.
-        if settings.assistantMemoryEnabled, let fact = result.remember {
+        if settings.assistantMemoryEnabled, let fact = result.remember,
+           AssistantMemory.wasTold(fact, in: instruction) {
             if AssistantMemory.shared.remember(fact) { rememberedNote = fact }
         }
 

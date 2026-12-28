@@ -17,6 +17,7 @@ entries as plain bullet lines.
 - New installs now show the bottom pill while you dictate, instead of the notch island. If you already use Dictator, yours stays as it is; choose any style in Settings → General.
 - Select your own rough text, ask the assistant to turn it into an email, message or letter, and the finished version now replaces it. Before, it was often only copied for you to paste.
 - When you ask the assistant to answer a message you've selected, or sum it up, it's much less likely to paste over the original, most noticeably with Gemma 4 E4B.
+- The assistant no longer remembers things you didn't tell it. It often saved a made-up note about you after an ordinary request, and used it from then on. Check Settings → Assistant for any that slipped in.
 - Demo mode has a new cast of made-up people and companies.
 
 ## v2026.12.0 — 2026-12-28
