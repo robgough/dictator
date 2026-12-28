@@ -6,8 +6,10 @@
     <title>Dictator — Local-first dictation, meetings and keyboard for Mac, iPhone and iPad</title>
     <meta name="description" content="Three free, local-first apps: dictation for the Mac, meeting notes for the Mac, and a dictation keyboard for iPhone and iPad. Speech and language models run entirely on your own device — no account, no subscription, nothing uploaded.">
     <link rel="canonical" href="https://dictator.robgough.net/">
-    <link rel="icon" type="image/png" href="media/dictator-icon.png">
-    <link rel="apple-touch-icon" href="media/dictator-icon.png">
+    <!-- Named for the 2026 icon: browsers cache favicons by URL for months, so a new icon needs a new name. -->
+    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/png" sizes="192x192" href="media/favicon-2026-192.png">
+    <link rel="apple-touch-icon" href="media/touch-icon-2026.png">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)">
 
@@ -341,9 +343,12 @@
         .app-store-badge {
             display: inline-flex;
             align-items: center;
+            /* No wider than the badge, and no clipping: the SVG draws its own
+               corners, and a different radius here shaves its outline off.
+               The radius only shapes the focus ring (9 of 52 units at 44px). */
+            width: fit-content;
             text-decoration: none;
-            border-radius: 10px;
-            overflow: hidden;
+            border-radius: 7.6px;
             line-height: 0;
             transition: transform 0.06s ease, opacity 0.12s ease;
         }
@@ -1478,7 +1483,7 @@
             </div>
             <div class="feature">
                 <h3>Four HUDs, pick your monitor</h3>
-                <p>A notch island that merges into the MacBook notch, a smaller version, a pill at the bottom, or a mini badge. The bottom ones exist because on a tall external display the island sits somewhere you're not looking. A live preview of the transcript runs in the HUD as you speak.</p>
+                <p>A pill at the bottom of the screen, a mini badge, a notch island that merges into the MacBook notch, or a smaller version of it. The bottom ones exist because on a tall external display the island sits somewhere you're not looking. A live preview of the transcript runs in the HUD as you speak.</p>
             </div>
             <div class="feature">
                 <h3>Sounds you can live with</h3>
