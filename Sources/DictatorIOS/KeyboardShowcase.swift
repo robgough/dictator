@@ -38,29 +38,62 @@ struct KeyboardShowcase: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Faux "Notes" compose area to convey context — the
-            // keyboard otherwise floats with no anchor and confuses
-            // viewers about where the buttons get used.
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Mum's birthday")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Text("Saturday 14th — book the table at the new place on Elm, six of us, ask about the garden side.")
-                    .font(.body)
-                    .foregroundStyle(.primary.opacity(0.85))
-                Text("|")
-                    .font(.body)
-                    .foregroundStyle(.tint)
+            // A message thread, which is where a phone keyboard gets used.
+            // Plain bubbles, not a copy of any real app.
+            header
+            VStack(spacing: 8) {
+                bubble("Are you two still all right for Saturday?", mine: false)
+                bubble("Yes! I've booked the table for seven, there are six of us.", mine: true)
+                bubble("Lovely. Is that the new place by the station?", mine: false)
+                bubble("That's the one. Kayleigh says the pies are very good.", mine: true)
+                bubble("Sold. Do you want a lift there?", mine: false)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            Spacer()
+            .padding(.horizontal, 14)
+            .padding(.top, 16)
+            Spacer(minLength: 8)
+            composer
             keyboard
                 .frame(height: KeyboardRootView.height)
                 .background(Color(.secondarySystemBackground).ignoresSafeArea(edges: .bottom))
         }
         .background(Color(.systemBackground).ignoresSafeArea())
+    }
+
+    private var header: some View {
+        VStack(spacing: 5) {
+            Text("TW")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 46, height: 46)
+                .background(Circle().fill(Color.teal))
+            Text("Tina Wickens").font(.subheadline.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        Text(text)
+            .foregroundStyle(mine ? Color.white : Color.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .fill(mine ? Color.accentColor : Color(.secondarySystemBackground)))
+            .frame(maxWidth: 280, alignment: mine ? .trailing : .leading)
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+
+    private var composer: some View {
+        HStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 1).fill(.tint).frame(width: 2, height: 21)
+            Spacer()
+        }
+        .padding(.horizontal, 15)
+        .frame(height: 40)
+        .overlay(Capsule().strokeBorder(Color(.separator)))
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
     }
 
     private var keyboard: some View {
@@ -82,7 +115,7 @@ struct KeyboardShowcase: View {
             onBackspaceRelease: {},
             canUndo: false,
             canPaste: true,
-            pastePreview: "Pick up flowers on the way home, will swing by the place on Elm.",
+            pastePreview: "Yes please, that would be great. Shall we say half six at ours?",
             onPaste: {}
         )
     }

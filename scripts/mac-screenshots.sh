@@ -33,7 +33,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-DICTATOR_SHOTS="modes hud-styles assistant-draft journal chat demo-history"
+DICTATOR_SHOTS="modes hud-styles assistant-draft scratchpad journal chat demo-history"
 MEETINGS_SHOTS="today companion live-recording notes coach"
 # Developer checks: built and captured when named, never placed in docs/media.
 CHECK_SHOTS="languages languages-sheet models-step models-rec models-rerun ready-step no-model silent-mic"
@@ -132,6 +132,26 @@ codesign --force --deep --sign - "$DICTATOR_APP" >/dev/null 2>&1 || true
 codesign --force --deep --sign - "$MEETINGS_APP" >/dev/null 2>&1 || true
 
 # ----------------------------------------------------------------- 3. captures
+# The staged desktop behind a shot (scripts/scenes), then where its window and
+# the pill go on it, in points. A shot with none is a window on its own.
+scene_for() {
+  case "$1" in
+    assistant-draft) echo "assistant 300,222,664,376" ;;
+    scratchpad)      echo "scratchpad 652,42,320,586 165,436" ;;
+    chat)            echo "chat 448,96,640,560" ;;
+    journal)         echo "journal 60,62,920,600" ;;
+    modes)           echo "plain -216,40,1012,640" ;;
+    hud-styles)      echo "plain-wide -216,-448,1012,870" ;;
+    companion)       echo "call 752,150" ;;
+    notes)           echo "notes 28,48,760,660" ;;
+    coach)           echo "plain -289,40,1089,600" ;;
+    today)           echo "today 24,48,960,730" ;;
+  esac
+}
+# Pictures are taken as if it were early afternoon, whenever they're taken:
+# the Today screen's next meeting starts ten minutes from "now".
+HOUR=$(( 10#$(date -u +%H) )); AHEAD=$(( 13 - HOUR ))
+if [ "$AHEAD" -ge 0 ]; then export SHOT_TZ="Etc/GMT-$AHEAD"; else export SHOT_TZ="Etc/GMT+$(( -AHEAD ))"; fi
 shoot() {
   local app="$1" binary="$2" shot="$3"
   wanted "$shot" || return 0
@@ -145,6 +165,13 @@ shoot() {
   # Never let a previous run's PNG stand in for a capture that failed.
   rm -f "$RAW/$shot.png"
   say "Capturing $shot"
+  local scene at hud backdrop=""
+  read -r scene at hud <<< "$(scene_for "$shot")" || true
+  if [ -n "$scene" ]; then
+    backdrop="$WORK/scene-$scene.png"
+    TZ="$SHOT_TZ" scripts/scenes/render.sh "$scene" "$backdrop"
+  fi
+  TZ="$SHOT_TZ" DICTATOR_SCREENSHOT_BACKDROP="$backdrop" DICTATOR_SCREENSHOT_AT="$at" DICTATOR_SCREENSHOT_HUD_AT="$hud" \
   DICTATOR_SCREENSHOT="$shot" \
   DICTATOR_SCREENSHOT_OUT="$RAW/$shot.png" \
   DICTATOR_SCREENSHOT_DATA="$data" \
@@ -176,33 +203,40 @@ mkdir -p docs/media/mac docs/media/meetings
 place() {
   local shot="$1" dest="$2" bytes
   wanted "$shot" || return 0
-  for edge in 1400 1300; do
-    sips -Z "$edge" "$RAW/$shot.png" --out "$dest" >/dev/null
+  if [ "${dest##*.}" = jpg ]; then
+    # A desktop's gradient makes a heavy PNG. Twice the page's 720 px column.
+    sips -Z 1440 -s format jpeg -s formatOptions 88 "$RAW/$shot.png" --out "$dest" >/dev/null
     bytes=$(stat -f%z "$dest")
-    [ "$bytes" -le 409600 ] && break
-  done
+  else
+    for edge in 1400 1300; do
+      sips -Z "$edge" "$RAW/$shot.png" --out "$dest" >/dev/null
+      bytes=$(stat -f%z "$dest")
+      [ "$bytes" -le 409600 ] && break
+    done
+  fi
   printf '    %-42s %6s KB\n' "$dest" "$((bytes / 1024))"
   if [ "$bytes" -gt 460800 ]; then
     echo "    WARNING: $dest is over ~450 KB — try a JPEG (sips -s format jpeg -s formatOptions 88)" >&2
   fi
 }
-place modes           docs/media/mac/modes.png
-place hud-styles      docs/media/mac/hud-styles.png
-place assistant-draft docs/media/mac/assistant-draft.png
-place journal         docs/media/mac/journal.png
-place chat            docs/media/mac/chat.png
+place modes           docs/media/mac/modes.jpg
+place hud-styles      docs/media/mac/hud-styles.jpg
+place assistant-draft docs/media/mac/assistant-draft.jpg
+place scratchpad      docs/media/mac/scratchpad.jpg
+place journal         docs/media/mac/journal.jpg
+place chat            docs/media/mac/chat.jpg
 # Not referenced by docs/index.html — a look at the Demo-mode fixtures.
 place demo-history    docs/media/mac/demo-history.png
-place today           docs/media/meetings/today.png
-place companion       docs/media/meetings/companion.png
+place today           docs/media/meetings/today.jpg
+place companion       docs/media/meetings/companion.jpg
 place live-recording  docs/media/meetings/live-recording.png
-place notes           docs/media/meetings/notes.png
-place coach           docs/media/meetings/coach.png
+place notes           docs/media/meetings/notes.jpg
+place coach           docs/media/meetings/coach.jpg
 
 # Print the real pixel dimensions — docs/index.html's width/height attributes
 # must match, or the page jumps as the images load.
 say "Dimensions (put these in docs/index.html)"
-for f in docs/media/mac/*.png docs/media/meetings/*.png; do
+for f in docs/media/mac/*.* docs/media/meetings/*.*; do
   printf '    %-42s %s\n' "$f" "$(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ {printf "%s ", $2}')"
 done
 

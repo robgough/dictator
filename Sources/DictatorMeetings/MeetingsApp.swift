@@ -64,7 +64,8 @@ struct DictatorMeetingsApp: App {
                 // until the window exhausted its Update Constraints passes and
                 // the app aborted (it did at the old 760, before the meeting
                 // column existed and 1000 was enough).
-                .frame(minWidth: 1290, minHeight: 520)
+                // (A staged picture leaves out the inspector, so it needs less.)
+                .frame(minWidth: ScreenshotScene.isRequested ? 740 : 1290, minHeight: 520)
                 .environment(state)
         }
         .defaultSize(width: 1440, height: 860)

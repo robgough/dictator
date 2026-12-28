@@ -54,6 +54,7 @@ enum ScreenshotRunner {
         case "demo-history":    captureDemoHistory()
         case "journal":         captureJournal()
         case "chat":            captureChat()
+        case "scratchpad":      captureScratchpad()
         case "hud-film":        filmHUD()
         case "languages":       captureLanguagesOnboarding()
         case "languages-sheet": captureLanguagesSheet()
@@ -137,7 +138,7 @@ enum ScreenshotRunner {
             kind: .tool, text: "Read the journal", timestamp: start.addingTimeInterval(4),
             toolCall: ChatWireToolCall(
                 name: "search_journal",
-                arguments: .object(["query": .string("Northwind"), "days_back": .int(14)])))
+                arguments: .object(["query": .string("Laverick"), "days_back": .int(14)])))
         search.toolResult = DemoFixtures.chatJournalResult
         thread.append(search)
 
@@ -252,6 +253,48 @@ enum ScreenshotRunner {
         ScreenshotWindowCapture.place(window, size: NSSize(width: 940, height: 700))
         ScreenshotWindowCapture.settle(seconds: 1.0)
         write(window)
+    }
+
+    private static var scratchpadController: ScratchpadController?
+    private static var scratchpadTimer: Timer?
+
+    /// The Scratchpad over a staged desktop, with the pill listening. Both are
+    /// glass, so this shot only means anything with a scene behind it.
+    private static func captureScratchpad() {
+        guard let scene = ScreenshotScene.current, let hudOrigin = scene.hudOrigin else { fail("scratchpad needs a scene") }
+        let note = SyncedStorage.directory.appendingPathComponent(ScratchpadStore.filename)
+        try? DemoFixtures.scratchpadNote.write(to: note, atomically: true, encoding: .utf8)
+        let state = AppState.shared
+        state.settings.realtimeInterimEnabled = true
+        let pad = ScratchpadController()
+        scratchpadController = pad
+        filmHUDController = DictationHUDController(state: state)
+        pad.show()
+        let words = DemoFixtures.scratchpadDictation.split(separator: " ").map(String.init)
+        var said = 0
+        // Timers, so the main queue drains between steps (see `captureJournal`).
+        scratchpadTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                said += 1
+                // Then stop: each new state moves the HUD back to the bottom
+                // of the real screen.
+                if said <= words.count + 3 {
+                    state.pipeline.screenshotSetState(.recording(
+                        level: [0.35, 0.8, 0.55, 0.9][said % 4], kind: .dictation,
+                        interim: words.prefix(said).joined(separator: " ")))
+                }
+                guard let panel = NSApp.windows.first(where: { $0 is ScratchpadPanel }),
+                      let hud = NSApp.windows.first(where: { $0 is IslandPanel }) else { fail("no scratchpad or HUD") }
+                // Once the pad has slid in; then a second or so to settle.
+                if said == words.count + 6 {
+                    ScreenshotWindowCapture.place(panel, size: panel.frame.size)
+                    scene.position(hud, at: hudOrigin)
+                } else if said == words.count + 16 {
+                    scratchpadTimer?.invalidate()
+                    write(panel)
+                }
+            }
+        }
     }
 
     // MARK: - Plumbing

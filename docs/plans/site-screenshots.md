@@ -26,19 +26,20 @@ what it needs. `PLACE=1 ./scripts/demo-video.sh` then puts the take on the site.
 
 | File | What it shows | Shot id |
 |---|---|---|
-| `docs/media/mac/modes.png` | Settings → Dictation → Modes: the mode list with style badges and app-binding counts | `modes` |
-| `docs/media/mac/assistant-draft.png` | Assistant mode's floating result window with a drafted reply | `assistant-draft` |
-| `docs/media/mac/hud-styles.png` | Settings → General, down to the four-card HUD gallery | `hud-styles` |
-| `docs/media/mac/journal.png` | The Journal window on today: calendar dots on the days with entries, three timestamped entries on the page | `journal` |
-| `docs/media/mac/chat.png` | The Chat window: a `search_journal` call, a saved note's file card, and the reply | `chat` |
+| `docs/media/mac/modes.jpg` | Settings → Dictation → Modes, cropped in on the mode list | `modes` |
+| `docs/media/mac/assistant-draft.jpg` | The assistant window with a drafted reply, over the email it answers | `assistant-draft` |
+| `docs/media/mac/hud-styles.jpg` | Settings → General, cropped in on the HUD gallery | `hud-styles` |
+| `docs/media/mac/scratchpad.jpg` | The Scratchpad slid in over a web page, with the pill taking a dictation | `scratchpad` |
+| `docs/media/mac/journal.jpg` | The Journal window on today, alone on an evening desktop | `journal` |
+| `docs/media/mac/chat.jpg` | The Chat window with a saved note, over the notes app the note went into | `chat` |
 | `docs/media/mac/demo-history.png` | Settings → Dictation → History with the Demo-mode fixture dictations. **Not on `docs/index.html`** — it exists so the fixtures behind Demo mode can be eyeballed like any other shot | `demo-history` |
 | *(not written anywhere)* | Dictator Meetings: the featured meeting with the Ask panel open on a seeded conversation, including a proposed notes change. Run by hand; not in the script | `ask` |
 | *(not written anywhere)* | Dictator Meetings: the featured meeting as recording leaves it — live notes only, the Notes tab showing Write notes. Run by hand like the `env` example below; not in the script | `notes-unwritten` |
-| `docs/media/meetings/today.png` | The Today screen: a calendar fixture's next event, a meeting waiting for notes, earlier meetings, action items | `today` |
-| `docs/media/meetings/companion.png` | The companion over a stand-in video call, drawn in its own window (the real panel's surroundings would be the capturing person's desktop) | `companion` |
+| `docs/media/meetings/today.jpg` | The Today screen beside a calendar with the same meetings | `today` |
+| `docs/media/meetings/companion.jpg` | The companion beside a stand-in call with a shared screen | `companion` |
 | `docs/media/meetings/live-recording.png` | Dictator Meetings mid-call: pad + live notes left, levels, key points and live transcript right | `live-recording` |
-| `docs/media/meetings/notes.png` | A finished meeting on the Notes tab, with the Details inspector | `notes` |
-| `docs/media/meetings/coach.png` | The Coach tab: metrics, key-points scorecard, the written read | `coach` |
+| `docs/media/meetings/notes.jpg` | A finished meeting on the Notes tab, beside the follow-up email | `notes` |
+| `docs/media/meetings/coach.jpg` | The Coach tab, cropped in on the scores and the written read | `coach` |
 
 ## Screenshot mode — the env-var contract
 
@@ -110,8 +111,8 @@ All of it is invented. No real contact, client, meeting or dictation appears.
 - **`Sources/Dictator/Demo/DemoFixtures.swift`** — the Dictator fixtures
   themselves, shared with the user-facing **Demo mode** (`Sources/Dictator/Demo/
   DemoMode.swift`) so a marketing shot and a recorded demo can never drift
-  apart. One cast throughout: Sam Okafor (the user), Priya Natarajan, Tom
-  Reilly, the client Northwind, the product Lumenfield. It carries the five
+  apart. One cast throughout: Charlie Greig (the user), Joanna Henshaw, Callum
+  Vincent, the client Laverick, the product Tranmoor. It carries the five
   modes (Quick/Raw, Clean, Polished, Messages bound to Slack + Signal +
   Messages, Email/Polished bound to Mail with "Always use British spelling"),
   seven dictation-history records, three assistant conversations, five
@@ -137,8 +138,8 @@ All of it is invented. No real contact, client, meeting or dictation appears.
   / Decisions / Action items, three named speakers, calendar context with
   attendees, a 26-turn transcript, and a coach record (58% talk share, two key
   points covered and one missed, a two-sentence written read). The others are
-  "Northwind renewal call", "Weekly 1-on-1 — Tom", "Design review: onboarding
-  flow", "Interview — Priya Natarajan" and "Support triage stand-up", dated so
+  "Laverick renewal call", "Weekly 1-on-1 — Callum", "Design review: onboarding
+  flow", "Interview — Joanna Henshaw" and "Support triage stand-up", dated so
   the sidebar shows Today / Yesterday / Previous 7 Days.
   `liveFixtureSession()` builds a `MeetingSession` in `.recording` at 23:41 with
   live notes, eight live-transcript lines, non-zero meters and coach signals —
@@ -181,17 +182,35 @@ live streaming transcript; the transcript page in conversation view; History
 with the per-stage breakdown of one dictation; the People editor with recognised
 voices.
 
+## Staged desktops
+
+Most shots show the app being used with something. `scene_for()` in
+`scripts/mac-screenshots.sh` says which desktop a shot gets and where its window
+goes; `scripts/scenes/scenes.html` draws the desktops, and `ScreenshotScene`
+puts one behind the app's real windows and captures exactly those windows.
+
+- The app's windows are always the real app. The email, call, calendar and
+  browser are plain stand-ins; don't copy a real product.
+- People and companies come from `scripts/demo-names.md`. Text marked
+  `data-fixture` has to match the app's fixtures, or `render.sh` fails.
+- The page shows pictures 720 px wide, so keep a desktop near 1000 pt across or
+  its text is too small to read.
+- Staged Meetings windows leave out the Details pane and may be narrower than
+  the app allows (1290 pt), which only `ScreenshotScene.isRequested` permits.
+- Never ask for `ScreenshotScene.current` before launch finishes: its window
+  stops SwiftUI opening the app's own.
+
 ## iPhone screenshots (separate pipeline)
 
 `docs/media/ios-screenshots/{dictating,keyboard,journal,scratchpad}.png` are
-taken from the App Store set in `screenshots/iphone-6.3/` (1206×2622) and
-served at 2× — 552×1200 files, displayed 276×600 by the `<img>` attributes.
-Regenerate after a UI change with:
+served at 2×: 552×1200 files, displayed 276×600 by the `<img>` attributes.
+
+`./scripts/ios-site-screenshots.sh` takes `keyboard`, `journal` and `scratchpad`
+in the simulator; their text is in that script and `KeyboardShowcase.swift`.
+`dictating` still comes from the App Store set in `screenshots/iphone-6.3/`:
 
 ```bash
-for f in 01-dictate-recording:dictating 03-keyboard:keyboard 04-journal:journal 05-scratchpad:scratchpad; do
-  sips -Z 1200 screenshots/iphone-6.3/${f%%:*}.png --out docs/media/ios-screenshots/${f##*:}.png
-done
+sips -Z 1200 screenshots/iphone-6.3/01-dictate-recording.png --out docs/media/ios-screenshots/dictating.png
 ```
 
 The row is deliberately four wide — a fifth wraps to 2+2+1 at desktop widths and

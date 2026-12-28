@@ -83,7 +83,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         }
         let title = label("New Message", 13, .semibold, NSColor(white: 0.25, alpha: 1)); title.setFrameOrigin(CGPoint(x: 330 - title.frame.width / 2, y: 11)); shell.addSubview(title)
         let c = Flipped(frame: CGRect(x: 0, y: 36, width: 660, height: mailHeight - 36)); shell.addSubview(c)
-        for (i, row) in [("To:", "Priya Shah"), ("Subject:", "Planning meeting")].enumerated() {
+        for (i, row) in [("To:", "Joanna Henshaw"), ("Subject:", "Planning meeting")].enumerated() {
             let y = CGFloat(12 + i * 36)
             let a = label(row.0, 14, .regular, .secondaryLabelColor), b = label(row.1, 14, .regular, .labelColor)
             a.setFrameOrigin(CGPoint(x: 22, y: y)); b.setFrameOrigin(CGPoint(x: 26 + a.frame.width, y: y)); c.addSubview(a); c.addSubview(b)

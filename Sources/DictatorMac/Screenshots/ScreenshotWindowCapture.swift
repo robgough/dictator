@@ -61,6 +61,12 @@ enum ScreenshotWindowCapture {
         // frame would write into the user's real preferences and move their own
         // copy's window next time they open it.
         window.setFrameAutosaveName("")
+        if let scene = ScreenshotScene.current {
+            let slot = scene.slot
+            window.setContentSize(clamped(slot.size == .zero ? size : slot.size, for: window))
+            scene.position(window, at: slot.origin)
+            return
+        }
         window.setContentSize(clamped(size, for: window))
         guard let screen = window.screen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
@@ -103,7 +109,13 @@ enum ScreenshotWindowCapture {
         window.displayIfNeeded()
         settle(seconds: 0.2)
 
-        let image = cgImageViaWindowList(window) ?? cgImageViaCacheDisplay(window)
+        // A scene has no fallback: a lone window in its place would look
+        // like a finished picture and wouldn't be one.
+        let image = if let scene = ScreenshotScene.current {
+            scene.capture()
+        } else {
+            cgImageViaWindowList(window) ?? cgImageViaCacheDisplay(window)
+        }
         guard let image else {
             NSLog("[Screenshot] Both capture paths failed for window '\(window.title)'")
             return nil
@@ -255,7 +267,8 @@ enum ScreenshotWindowCapture {
             NSRunningApplication.current.activate(options: [.activateAllWindows])
             window.orderFrontRegardless()
             window.makeKeyAndOrderFront(nil)
-            window.makeMain()
+            // A panel (the Scratchpad) can't be main, and asking throws.
+            if window.canBecomeMain { window.makeMain() }
             settle(seconds: 0.25)
             if NSApp.isActive && window.isKeyWindow { return true }
         }

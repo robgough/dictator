@@ -9,10 +9,9 @@ import Foundation
 /// One cast, one set of facts, one place to change them — the two features
 /// would otherwise drift apart and a marketing shot would stop matching what a
 /// recording shows. Mirrors `DemoFixtures` on the Dictator side, and shares its
-/// cast so the two apps tell one story: **Sam Okafor** (the user), **Priya
-/// Natarajan** and **Tom Reilly** (colleagues at Lumenfield), **Dana
-/// Whitfield** (the client contact at Northwind). No real names, no real
-/// domains — `.example` is reserved by RFC 2606 and can never resolve.
+/// cast so the two apps tell one story: **Charlie Greig** (the user), **Joanna
+/// Henshaw** and **Callum Vincent** (colleagues at Tranmoor), **Andrea
+/// Waddington** (the client contact at Laverick Freight). No real domains — `.example` is reserved by RFC 2606 and can never resolve.
 ///
 /// Nothing here is ever written into a real store: screenshot mode runs against
 /// a throwaway data root, and demo mode materialises these into a temp folder
@@ -20,7 +19,7 @@ import Foundation
 @MainActor
 enum MeetingsDemoFixtures {
 
-    static let userName = "Sam Okafor"
+    static let userName = "Charlie Greig"
 
     /// The meeting the screenshots open on, and the richest of the fixtures —
     /// notes, transcript, coach report, calendar context and a pad.
@@ -36,21 +35,21 @@ enum MeetingsDemoFixtures {
 
     /// People-store ids. Fixed strings so `speakers[].personID` links to the
     /// fixture people the People editor shows.
-    static let priyaPersonID = "D0000000-0000-4000-8000-000000000001"
-    static let tomPersonID = "D0000000-0000-4000-8000-000000000002"
-    static let danaPersonID = "D0000000-0000-4000-8000-000000000003"
+    static let joannaPersonID = "D0000000-0000-4000-8000-000000000001"
+    static let callumPersonID = "D0000000-0000-4000-8000-000000000002"
+    static let andreaPersonID = "D0000000-0000-4000-8000-000000000003"
 
-    static let sam = MeetingMeta.Speaker(
-        id: "me", displayName: "Sam Okafor", colorHex: "#5B9BD5", isMe: true)
-    static let priya = MeetingMeta.Speaker(
-        id: "speaker_1", displayName: "Priya Natarajan", colorHex: "#ED7D31",
-        nameInferred: true, personID: priyaPersonID)
-    static let tom = MeetingMeta.Speaker(
-        id: "speaker_2", displayName: "Tom Reilly", colorHex: "#7E57C2",
-        nameInferred: true, personID: tomPersonID)
-    static let dana = MeetingMeta.Speaker(
-        id: "speaker_3", displayName: "Dana Whitfield", colorHex: "#4CAF7D",
-        nameInferred: true, personID: danaPersonID)
+    static let charlie = MeetingMeta.Speaker(
+        id: "me", displayName: "Charlie Greig", colorHex: "#5B9BD5", isMe: true)
+    static let joanna = MeetingMeta.Speaker(
+        id: "speaker_1", displayName: "Joanna Henshaw", colorHex: "#ED7D31",
+        nameInferred: true, personID: joannaPersonID)
+    static let callum = MeetingMeta.Speaker(
+        id: "speaker_2", displayName: "Callum Vincent", colorHex: "#7E57C2",
+        nameInferred: true, personID: callumPersonID)
+    static let andrea = MeetingMeta.Speaker(
+        id: "speaker_3", displayName: "Andrea Waddington", colorHex: "#4CAF7D",
+        nameInferred: true, personID: andreaPersonID)
 
     // MARK: - Meetings
 
@@ -102,7 +101,7 @@ enum MeetingsDemoFixtures {
             durationSeconds: 38 * 60 + 12,
             source: .live,
             audioFiles: audio,
-            speakers: [sam, priya, tom],
+            speakers: [charlie, joanna, callum],
             notes: MeetingNotes(
                 markdown: featuredNotesMarkdown,
                 modelID: "qwen3-8b-mlx",
@@ -122,11 +121,11 @@ enum MeetingsDemoFixtures {
                 startDate: date(daysAgo: 0, hour: 10, minute: 0),
                 endDate: date(daysAgo: 0, hour: 10, minute: 45),
                 calendarTitle: "Work",
-                organizerName: "Priya Natarajan",
+                organizerName: "Joanna Henshaw",
                 attendees: [
-                    .init(name: "Sam Okafor", email: "sam@lumenfield.example"),
-                    .init(name: "Priya Natarajan", email: "priya@lumenfield.example"),
-                    .init(name: "Tom Reilly", email: "tom@lumenfield.example"),
+                    .init(name: "Charlie Greig", email: "charlie@tranmoor.example"),
+                    .init(name: "Joanna Henshaw", email: "joanna@tranmoor.example"),
+                    .init(name: "Callum Vincent", email: "callum@tranmoor.example"),
                 ]
             )
         )
@@ -134,32 +133,32 @@ enum MeetingsDemoFixtures {
         return [
             featured,
             supporting(
-                2, "Northwind renewal call", date(daysAgo: 0, hour: 8, minute: 30), 26,
-                [sam, priya, dana],
-                summary: "Northwind will renew for twelve months at the current tier, with a decision on the extra seats by the end of the month.",
+                2, "Laverick renewal call", date(daysAgo: 0, hour: 8, minute: 30), 26,
+                [charlie, joanna, andrea],
+                summary: "Laverick will renew for twelve months at the current tier, with a decision on the extra seats by the end of the month.",
                 actions: [
-                    "**Sam** — send the renewal paperwork over today.",
-                    "**Priya** — price up the five extra seats before Friday.",
+                    "**Charlie** — send the renewal paperwork over today.",
+                    "**Joanna** — price up the five extra seats before Friday.",
                 ],
                 type: .clientCall
             ),
             supporting(
-                3, "Weekly 1-on-1 — Tom", date(daysAgo: 1, hour: 15, minute: 0), 31,
-                [sam, tom],
-                summary: "Tom is unblocked on the importer and wants a week on the flaky upload tests before taking anything new on.",
+                3, "Weekly 1-on-1 — Callum", date(daysAgo: 1, hour: 15, minute: 0), 31,
+                [charlie, callum],
+                summary: "Callum is unblocked on the importer and wants a week on the flaky upload tests before taking anything new on.",
                 actions: [
-                    "**Tom** — a week on the upload tests, then pick up the export work.",
-                    "**Sam** — take the on-call swap to the team so it isn't Tom's problem alone.",
+                    "**Callum** — a week on the upload tests, then pick up the export work.",
+                    "**Charlie** — take the on-call swap to the team so it isn't Callum's problem alone.",
                 ],
                 type: .oneOnOne
             ),
             supporting(
                 4, "Design review: onboarding flow", date(daysAgo: 1, hour: 11, minute: 15), 47,
-                [sam, priya, tom],
+                [charlie, joanna, callum],
                 summary: "The three-step onboarding tested well; the permission screen still needs a plain-language rewrite before it ships.",
                 actions: [
-                    "**Priya** — rewrite the permission screen in plain language.",
-                    "**Sam** — book a second round of five trial users for next week.",
+                    "**Joanna** — rewrite the permission screen in plain language.",
+                    "**Charlie** — book a second round of five trial users for next week.",
                 ],
                 type: .teamMeeting,
                 // One meeting still waiting for its notes, so the library's
@@ -169,20 +168,20 @@ enum MeetingsDemoFixtures {
             ),
             supporting(
                 5, "Interview — platform engineer", date(daysAgo: 3, hour: 14, minute: 0), 52,
-                [sam, priya],
+                [charlie, joanna],
                 summary: "Strong systems answers and a clear worked example of an incident they led. Recommend a follow-up with the platform team.",
                 actions: [
-                    "**Sam** — write the scorecard up today while it's fresh.",
-                    "**Priya** — arrange the platform-team follow-up.",
+                    "**Charlie** — write the scorecard up today while it's fresh.",
+                    "**Joanna** — arrange the platform-team follow-up.",
                 ],
                 type: .interview
             ),
             supporting(
                 6, "Support triage stand-up", date(daysAgo: 6, hour: 9, minute: 15), 14,
-                [sam, tom],
+                [charlie, callum],
                 summary: "Two escalations carried over; the sync backlog is down to nine tickets and the rota is covered until Friday.",
                 actions: [
-                    "**Tom** — close out the two carried-over escalations.",
+                    "**Callum** — close out the two carried-over escalations.",
                 ],
                 type: .standup
             ),
@@ -241,7 +240,7 @@ enum MeetingsDemoFixtures {
     static let featuredNotesMarkdown = """
     ## Summary
 
-    Sam, Priya and Tom cut the Q3 roadmap from five themes to two — the onboarding \
+    Charlie, Joanna and Callum cut the Q3 roadmap from five themes to two — the onboarding \
     rebuild and the import pipeline — after agreeing that everything else depended on \
     hiring that hasn't happened yet. Reporting slips to Q4 with a lightweight export \
     in the meantime, and the team will re-check scope at the end of month one.
@@ -250,19 +249,19 @@ enum MeetingsDemoFixtures {
 
     ### Scope for the quarter
     - Five themes on the draft plan needed roughly nine engineers; the team has five.
-    - Priya argued for finishing onboarding properly rather than starting reporting, \
+    - Joanna argued for finishing onboarding properly rather than starting reporting, \
     since half of the trial drop-off happens on the permission screen.
-    - Tom's importer work is already half done and blocks two customer commitments, so \
+    - Callum's importer work is already half done and blocks two customer commitments, so \
     it stays in.
 
     ### Reporting
     - Reporting moves to Q4. The two customers asking for it are satisfied by a CSV \
-    export, which Tom estimates at three days rather than three weeks.
+    export, which Callum estimates at three days rather than three weeks.
     - Nobody wanted to build the dashboard twice, and the data model changes with the \
     import work.
 
     ### Hiring
-    - The second backend role is still open; Priya will chase the recruiter this week.
+    - The second backend role is still open; Joanna will chase the recruiter this week.
     - The plan assumes no new starters land before September.
 
     ## Decisions
@@ -273,12 +272,12 @@ enum MeetingsDemoFixtures {
 
     ## Action items
 
-    - **Priya** — rewrite the permission screen copy and put it in front of five trial \
+    - **Joanna** — rewrite the permission screen copy and put it in front of five trial \
     users, by Friday.
-    - **Tom** — scope the CSV export and confirm the three-day estimate, by Wednesday.
-    - **Sam** — send the revised one-page plan to the wider team and book the month-one \
+    - **Callum** — scope the CSV export and confirm the three-day estimate, by Wednesday.
+    - **Charlie** — send the revised one-page plan to the wider team and book the month-one \
     scope check.
-    - **Priya** — chase the recruiter on the second backend role this week.
+    - **Joanna** — chase the recruiter on the second backend role this week.
     """
 
     static var featuredCoach: MeetingCoachResult {
@@ -304,13 +303,13 @@ enum MeetingsDemoFixtures {
                                       text: "Agree who owns the onboarding rebuild",
                                       addedAtSeconds: 0, doneAtSeconds: 1_508),
                 CoachChecklistOutcome(source: "adhoc",
-                                      text: "Ask Tom about cover for the August support rota",
+                                      text: "Ask Callum about cover for the August support rota",
                                       addedAtSeconds: 610, doneAtSeconds: nil),
             ],
             presetTypeID: "planning",
             reportMarkdown: """
             You took 58% of the airtime in a meeting whose whole purpose was to hear \
-            what Priya and Tom thought had to go — and your longest single run was three \
+            what Joanna and Callum thought had to go — and your longest single run was three \
             and a half minutes, right at the point where you were arguing for keeping \
             reporting. The decisions landed, but you cut in three times and you never \
             got back to the August rota you flagged yourself at minute ten.
@@ -327,7 +326,7 @@ enum MeetingsDemoFixtures {
     static func transcripts() -> [UUID: MeetingTranscript] {
         [
             featuredID: featuredTranscript(),
-            supportingID(2): transcript(northwindTurns),
+            supportingID(2): transcript(laverickTurns),
             supportingID(3): transcript(oneOnOneTurns),
             supportingID(4): transcript(designReviewTurns),
             supportingID(5): transcript(interviewTurns),
@@ -359,10 +358,10 @@ enum MeetingsDemoFixtures {
         ("me", "Right — before we get into the detail, the plan as drafted needs about nine engineers and we have five."),
         ("speaker_1", "That's the whole conversation, isn't it. Something has to come off."),
         ("speaker_2", "Two of them are half-built already, so it depends which two you cut."),
-        ("me", "Agreed. Priya, you've been closest to the trial numbers — where does the drop-off actually happen?"),
+        ("me", "Agreed. Joanna, you've been closest to the trial numbers — where does the drop-off actually happen?"),
         ("speaker_1", "The permission screen. Just under half the people who abandon never get past it."),
         ("speaker_1", "So if we're honest, finishing onboarding properly is worth more than starting reporting."),
-        ("me", "That's fair. Tom, where's the importer?"),
+        ("me", "That's fair. Callum, where's the importer?"),
         ("speaker_2", "About half done, and it's blocking the two commitments we made in June, so I'd rather not park it."),
         ("me", "Then that's two themes: onboarding and import. Which means reporting slips."),
         ("speaker_1", "Who's actually asking for reporting?"),
@@ -384,8 +383,8 @@ enum MeetingsDemoFixtures {
         ("speaker_2", "Same."),
     ]
 
-    private static let northwindTurns: [(String, String)] = [
-        ("me", "Thanks for making the time, Dana. The short version is we'd like to roll you over for another twelve months on the same tier."),
+    private static let laverickTurns: [(String, String)] = [
+        ("me", "Thanks for making the time, Andrea. The short version is we'd like to roll you over for another twelve months on the same tier."),
         ("speaker_3", "That's what I assumed. The team have been happy since the import work landed — nobody's complained at me for a month, which is the highest praise I give."),
         ("speaker_1", "The extra seats are the open question. You mentioned five in the spring."),
         ("speaker_3", "Five is still the number, but I can't sign for them until the new headcount is confirmed. End of the month, realistically."),
@@ -446,13 +445,13 @@ enum MeetingsDemoFixtures {
         [
             featuredID: """
             Before the call
-            - Don't open with the headcount argument, let Priya get there
-            - Ask Tom for the real importer estimate, not the safe one
+            - Don't open with the headcount argument, let Joanna get there
+            - Ask Callum for the real importer estimate, not the safe one
             - August rota — needs cover for the 12th–16th
 
             During
-            - Priya: permission copy → 5 trial users, Friday
-            - Tom: CSV export estimate by Wednesday
+            - Joanna: permission copy → 5 trial users, Friday
+            - Callum: CSV export estimate by Wednesday
             - Book the month-one scope check
             """,
             supportingID(2): """
@@ -471,12 +470,12 @@ enum MeetingsDemoFixtures {
     /// matched against, only listed.
     static func people() -> [PersonRecord] {
         [
-            person(id: priyaPersonID, name: "Priya Natarajan",
-                   emails: ["priya@lumenfield.example"], samples: 6, daysAgo: 41),
-            person(id: tomPersonID, name: "Tom Reilly",
-                   emails: ["tom@lumenfield.example"], samples: 4, daysAgo: 33),
-            person(id: danaPersonID, name: "Dana Whitfield",
-                   emails: ["dana@northwind.example"], samples: 2, daysAgo: 9),
+            person(id: joannaPersonID, name: "Joanna Henshaw",
+                   emails: ["joanna@tranmoor.example"], samples: 6, daysAgo: 41),
+            person(id: callumPersonID, name: "Callum Vincent",
+                   emails: ["callum@tranmoor.example"], samples: 4, daysAgo: 33),
+            person(id: andreaPersonID, name: "Andrea Waddington",
+                   emails: ["andrea@laverick.example"], samples: 2, daysAgo: 9),
         ]
     }
 

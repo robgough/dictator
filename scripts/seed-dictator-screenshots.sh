@@ -74,8 +74,8 @@ entries = [
         "id": "22222222-2222-2222-2222-222222222222",
         "timestamp": ago(6),
         "mode": "assist",
-        "text": "Hi Sarah, thanks for sending the brief over. I'll have feedback to you by Friday afternoon — let me know if that's too late and I can move things around. Cheers, Rob",
-        "raw": "tell sarah thanks for the brief feedback friday afternoon move things around if too late",
+        "text": "Hi Joanna, thanks for sending the brief over. I'll have feedback to you by Friday afternoon — let me know if that's too late and I can move things around. Cheers, Charlie",
+        "raw": "tell joanna thanks for the brief feedback friday afternoon move things around if too late",
     },
     {
         "id": "33333333-3333-3333-3333-333333333333",

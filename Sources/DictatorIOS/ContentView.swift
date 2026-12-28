@@ -10,7 +10,14 @@ struct ContentView: View {
     @State private var viewModel = RecordingViewModel()
     /// Selected tab. Reset to `.dictate` when the keyboard extension hands
     /// off a recording so the user lands on the mic.
-    @State private var selectedTab: AppTab = .dictate
+    @State private var selectedTab: AppTab = {
+        // scripts/ios-site-screenshots.sh opens straight on a tab.
+        switch ProcessInfo.processInfo.environment["DICTATOR_SCREENSHOT_STATE"] {
+        case "journal": .journal
+        case "scratchpad": .scratchpad
+        default: .dictate
+        }
+    }()
     /// History is a toolbar button on Dictate, presented as a sheet.
     @State private var showingHistory = false
     /// Settings is a gear on every tab, presented as a sheet.

@@ -35,7 +35,7 @@ codesign --force --options runtime --entitlements Sources/Dictator/Dictator.enti
 cp scripts/demo-film/Stage.swift "$S/main.swift"
 xcrun swiftc -swift-version 5 -target arm64-apple-macos26.0 "$S/main.swift" -o "$S/Stage"
 
-DICTATE="Um, so, the planning meeting is moving to Thursday, [[slnc 150]] sorry, Friday afternoon. [[slnc 350]] Tom is bringing the budget numbers, [[slnc 200]] Sarah will take the notes, [[slnc 200]] and, um, I'll book us a room."
+DICTATE="Um, so, the planning meeting is moving to Thursday, [[slnc 150]] sorry, Friday afternoon. [[slnc 350]] Callum is bringing the budget numbers, [[slnc 200]] Roger will take the notes, [[slnc 200]] and, um, I'll book us a room."
 say -v "$VOICE" -r 172 -o "$S/dictate.wav" --data-format=LEI16@44100 "${SAY_DICTATE:-$DICTATE}"
 say -v "$VOICE" -r 172 -o "$S/assist.wav" --data-format=LEI16@44100 "${SAY_ASSIST:-Turn this into a bullet list.}"
 UID_OUT=$(swift -e 'import AVFoundation; import CoreAudio

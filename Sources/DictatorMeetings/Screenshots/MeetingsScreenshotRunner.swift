@@ -65,7 +65,8 @@ enum MeetingsScreenshotRunner {
         //  - the saved sidebar width, for the same reason.
         let screen = NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1920, height: 1080)
         UserDefaults.standard.setVolatileDomain([
-            "meetingsInspectorVisible": true,
+            // Room for what the picture is about: a scene is smaller than a screen.
+            "meetingsInspectorVisible": !ScreenshotScene.isRequested,
             "meetingsInspectorTab": ScreenshotMode.shot == "ask" ? "ask" : "details",
             "NSWindow Frame meetings":
                 "160 140 \(Int(windowSize.width)) \(Int(windowSize.height)) 0 0 \(Int(screen.width)) \(Int(screen.height)) ",
@@ -103,12 +104,12 @@ enum MeetingsScreenshotRunner {
             - Send the revised one-page plan to the wider team [31:02]
             - Book the month-one scope check [34:40]
 
-            Priya also asked you to confirm the trial numbers before Friday, but you didn't commit to it [18:15].
+            Joanna also asked you to confirm the trial numbers before Friday, but you didn't commit to it [18:15].
             """),
             MeetingChatMessage(role: .user, text: "Add the trial numbers one to my action items"),
             MeetingChatMessage(role: .assistant,
                                text: "Added it under Action items, owned by you and due Friday.",
-                               proposedNotes: "## Action items\n\n- [ ] **Sam** — send the revised one-page plan to the wider team.\n- [ ] **Sam** — book the month-one scope check.\n- [ ] **Sam** — confirm the trial numbers with Priya, by Friday."),
+                               proposedNotes: "## Action items\n\n- [ ] **Charlie** — send the revised one-page plan to the wider team.\n- [ ] **Charlie** — book the month-one scope check.\n- [ ] **Charlie** — confirm the trial numbers with Joanna, by Friday."),
         ]
     }
 
@@ -134,15 +135,18 @@ enum MeetingsScreenshotRunner {
             scope.wrappedValue = nil
         case "today":
             scope.wrappedValue = .today
-            let start = Date().addingTimeInterval(12 * 60)
+            // On a five-minute mark, as real ones are. The calendar in the
+            // scene behind (scripts/scenes) works its times out the same way.
+            let start = Date(timeIntervalSinceReferenceDate:
+                ((Date().timeIntervalSinceReferenceDate + 10 * 60) / 300).rounded(.up) * 300)
             UpcomingMeetings.shared.applyScreenshotFixture([
-                .init(id: "fixture-1", title: "Northwind renewal follow-up", start: start,
+                .init(id: "fixture-1", title: "Laverick renewal follow-up", start: start,
                       end: start.addingTimeInterval(30 * 60), attendeeCount: 4,
                       joinService: "Zoom", joinURL: URL(string: "https://zoom.us/j/0000000000")),
                 .init(id: "fixture-2", title: "Design sync", start: start.addingTimeInterval(2 * 3600),
                       end: start.addingTimeInterval(2.5 * 3600), attendeeCount: 3,
                       joinService: nil, joinURL: nil),
-                .init(id: "fixture-3", title: "1-on-1 — Priya", start: start.addingTimeInterval(4 * 3600),
+                .init(id: "fixture-3", title: "1-on-1 — Joanna", start: start.addingTimeInterval(4 * 3600),
                       end: start.addingTimeInterval(4.5 * 3600), attendeeCount: 1,
                       joinService: "Google Meet", joinURL: nil),
             ])
@@ -172,6 +176,22 @@ enum MeetingsScreenshotRunner {
             NSLog("[Screenshot] No Meetings window")
             exit(1)
         }
+        if ScreenshotScene.current != nil, ["notes", "coach"].contains(ScreenshotMode.shot) {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            // The list and the document are what these two are about.
+            func splitController(in view: NSView) -> NSSplitViewController? {
+                if let found = (view as? NSSplitView)?.delegate as? NSSplitViewController,
+                   found.splitViewItems.first?.behavior == .sidebar { return found }
+                return view.subviews.lazy.compactMap { splitController(in: $0) }.first
+            }
+            guard let root = window.contentView, let split = splitController(in: root) else {
+                NSLog("[Screenshot] No sidebar to close")
+                exit(1)
+            }
+            split.splitViewItems.first?.isCollapsed = true
+            ScreenshotWindowCapture.settle(seconds: 1.0)
+        }
         ScreenshotWindowCapture.place(window, size: windowSize)
         ScreenshotWindowCapture.activate(window)
         // Long settle: the live transcript animates in word by word
@@ -191,9 +211,9 @@ enum MeetingsScreenshotRunner {
     // user-facing Demo mode so a marketing shot and a screen recording can
     // never drift apart. This file keeps only the screenshot-specific staging.
 
-    private static let sam = MeetingsDemoFixtures.sam
-    private static let priya = MeetingsDemoFixtures.priya
-    private static let tom = MeetingsDemoFixtures.tom
+    private static let charlie = MeetingsDemoFixtures.charlie
+    private static let joanna = MeetingsDemoFixtures.joanna
+    private static let callum = MeetingsDemoFixtures.callum
 
     private static func fixtureMetas() -> [MeetingMeta] {
         var metas = MeetingsDemoFixtures.metas()
@@ -219,7 +239,7 @@ enum MeetingsScreenshotRunner {
             createdAt: Date().addingTimeInterval(-23 * 60 - 41)
         )
         session.meta.title = "Q3 planning call"
-        session.meta.speakers = [sam, priya, tom]
+        session.meta.speakers = [charlie, joanna, callum]
         session.meta.meetingType = .planning
 
         let transcriber = MeetingLiveTranscriber(parakeetModelID: "parakeet-tdt-0.6b-v3")
@@ -231,7 +251,7 @@ enum MeetingsScreenshotRunner {
             (MeetingLiveTranscriber.themLabel,
              "Two of them are half-built already, so it depends which two you cut."),
             (MeetingLiveTranscriber.meLabel,
-             "Priya, you're closest to the trial numbers — where does the drop-off actually happen?"),
+             "Joanna, you're closest to the trial numbers — where does the drop-off actually happen?"),
             (MeetingLiveTranscriber.themLabel,
              "The permission screen. Just under half the people who abandon never get past it."),
             (MeetingLiveTranscriber.meLabel,
@@ -264,7 +284,7 @@ enum MeetingsScreenshotRunner {
                                 source: .preset, addedAtSeconds: 0, eligibleFromLine: 0,
                                 status: .pending),
             CoachChecklistEntry(id: "adhoc-2",
-                                text: "Ask Tom about cover for the August support rota",
+                                text: "Ask Callum about cover for the August support rota",
                                 source: .adhoc, addedAtSeconds: 610, eligibleFromLine: 4,
                                 status: .pending),
         ])
@@ -299,9 +319,9 @@ enum MeetingsScreenshotRunner {
             coach: coach,
             pad: """
             Ask about the August rota
-            Priya: permission copy → 5 trial users
+            Joanna: permission copy → 5 trial users
             Confirm CSV export estimate
-            Tom: importer ETA?
+            Callum: importer ETA?
             Book the month-one scope check
             """
         )
@@ -310,61 +330,34 @@ enum MeetingsScreenshotRunner {
 
     // MARK: - Companion
 
-    /// The companion over a stand-in video call, drawn in a window of its
-    /// own. The real panel floats over whatever is on the screen, and its
-    /// glass would carry that into the capture — the person running it's
-    /// desktop — so the shot supplies its own backdrop instead.
+    /// The companion beside a stand-in call. The real panel is a borderless
+    /// card like this one, but it only opens for a real recording.
     private static func captureCompanion() -> Never {
         let session = liveFixtureSession()
-        let scene = CompanionShotScene(session: session).environment(MeetingsAppState.shared)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1200, height: 760),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false)
+        let card = CompanionView(session: session)
+            .environment(MeetingsAppState.shared)
+        let host = NSHostingView(rootView: card)
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.title = "Companion"
-        window.contentView = NSHostingView(rootView: scene)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.contentView = host
+        // The app's own window opens by itself, and isn't part of this one.
+        // Hidden rather than closed: closing the last one quits the app.
+        for other in NSApp.windows where other.styleMask.contains(.titled) { other.alphaValue = 0 }
         window.orderFrontRegardless()
-        ScreenshotWindowCapture.place(window, size: NSSize(width: 1200, height: 760))
-        ScreenshotWindowCapture.settle(seconds: 5.0)
+        ScreenshotWindowCapture.settle(seconds: 4.0)
+        ScreenshotWindowCapture.place(window, size: host.fittingSize)
+        window.orderFrontRegardless()  // the backdrop has only just opened
+        ScreenshotWindowCapture.settle(seconds: 1.5)
+        window.invalidateShadow()
         guard let path = ScreenshotMode.outputPath else {
             NSLog("[Screenshot] DICTATOR_SCREENSHOT_OUT unset")
             exit(1)
         }
         let size = ScreenshotWindowCapture.capture(window, to: path)
         ScreenshotWindowCapture.finish(size, path: path)
-    }
-}
-
-/// A made-up video call — four tiles of initials — for the companion to sit
-/// over in its screenshot.
-private struct CompanionShotScene: View {
-    let session: MeetingSession
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            LinearGradient(colors: [Color(white: 0.20), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                tile("PN", "Priya Natarajan", .orange)
-                tile("TR", "Tom Reilly", .purple)
-                tile("SO", "Sam Okafor", .blue)
-                tile("NW", "Northwind (2)", .teal)
-            }
-            .padding(EdgeInsets(top: 28, leading: 28, bottom: 28, trailing: CompanionView.width + 56))
-            CompanionView(session: session)
-                .padding(28)
-        }
-        .frame(width: 1200, height: 760)
-    }
-
-    private func tile(_ initials: String, _ name: String, _ color: Color) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(white: 0.26))
-            Circle().fill(color.gradient).frame(width: 88, height: 88)
-                .overlay(Text(initials).font(.title.weight(.semibold)).foregroundStyle(.white))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text(name).font(.callout.weight(.semibold)).foregroundStyle(.white).padding(12)
-        }
-        .frame(height: 330)
     }
 }
