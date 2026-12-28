@@ -29,7 +29,7 @@ enum ScreenshotScroll {
 enum ScreenshotRunner {
 
     static func run() {
-        ScreenshotWindowCapture.startWatchdog(seconds: 20)
+        ScreenshotWindowCapture.startWatchdog(seconds: ScreenshotMode.shot == "live-demo" ? 300 : 20)
         ScreenshotWindowCapture.forceLightAppearance()
         NSApp.setActivationPolicy(.regular)
         seedSettings()
@@ -42,6 +42,8 @@ enum ScreenshotRunner {
     }
 
     private static func perform() {
+        // The stage app is the one in front, so don't activate.
+        if ScreenshotMode.shot == "live-demo" { return runLiveDemo() }
         NSApp.activate(ignoringOtherApps: true)
         ScreenshotWindowCapture.settle(seconds: 0.4)
 
@@ -523,6 +525,83 @@ enum ScreenshotRunner {
             }
         }
         RunLoop.main.add(timer, forMode: .common)
+    }
+
+    // MARK: - Homepage video (scripts/demo-video.sh)
+
+    /// The real app for the homepage video: real microphone, models, HUD and
+    /// paste, on a throwaway data folder. The stage app
+    /// (`scripts/demo-film/Stage.swift`) presses the keys by posting commands,
+    /// and hears each pipeline state back, so nothing here is scripted text.
+    /// `DICTATOR_FILM_MIC` picks the microphone by name, `DICTATOR_HUD_STYLE`
+    /// the HUD.
+    private static func runLiveDemo() {
+        NSApp.setActivationPolicy(.accessory)
+        let env = ProcessInfo.processInfo.environment
+        let state = AppState.shared
+        state.settings.playSounds = false
+        state.settings.visionContextEnabled = false
+        state.settings.assistantMemoryEnabled = false
+        state.settings.realtimeInterimEnabled = true
+        state.settings.transcriptionEngine = .parakeet
+        state.settings.parakeetModelID = "parakeet-ultra"
+        state.settings.llmEngine = .mlx
+        state.settings.llmModelID = env["DICTATOR_FILM_LLM"] ?? "mlx-community/gemma-4-E2B-it-qat-4bit"
+        if env["DICTATOR_FILM_POLISHED"] != nil { state.settings.defaultModeID = DictationMode.polishedID }
+        if let raw = env["DICTATOR_HUD_STYLE"], let style = HUDStyle(rawValue: raw) { state.settings.hudStyle = style }
+        state.pipeline.settingsChanged(state.settings)
+
+        // Before the device manager is first touched: it reads this on init.
+        if let name = env["DICTATOR_FILM_MIC"],
+           let mic = AudioDeviceEnumerator.listInputDevices().first(where: { $0.name == name }),
+           let data = try? JSONEncoder().encode([AudioDevice(uid: mic.uid, name: mic.name, manufacturer: mic.manufacturer)]) {
+            AppDefaults.shared.set(data, forKey: "AudioDeviceManager.knownDevices.v1")
+        }
+        AudioDeviceManager.shared.bootstrap()
+        ModelManager.shared.refreshCachedStates()
+        filmHUDController = DictationHUDController(state: state)
+
+        let center = DistributedNotificationCenter.default()
+        func tell(_ message: String) {
+            center.postNotificationName(.init("net.robgough.Dictator.film.state"), object: message,
+                                        userInfo: nil, deliverImmediately: true)
+        }
+        center.addObserver(forName: .init("net.robgough.Dictator.film.command"), object: nil, queue: .main) { note in
+            let command = note.object as? String
+            MainActor.assumeIsolated {
+                switch command {
+                case "dictate-down": state.pipeline.startRecording()
+                case "dictate-up": state.pipeline.finishRecording()
+                case "assist-down": state.pipeline.startAssistant()
+                case "assist-up": state.pipeline.finishAssistant()
+                case "quit": exit(0)
+                default: break
+                }
+            }
+        }
+        var last = ""
+        let poll = Timer(timeInterval: 0.05, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                let now: String
+                switch state.pipeline.state {
+                case .idle: now = "idle"
+                case .recording: now = "recording"
+                case .done(let text, let pasted, let note): now = "done|\(pasted)|\(note ?? "")|\(text)"
+                case .failed(let message): now = "failed|\(message)"
+                default: now = "working"
+                }
+                if now != last { last = now; tell(now) }
+            }
+        }
+        RunLoop.main.add(poll, forMode: .common)
+        Task { @MainActor in
+            do {
+                try await ParakeetServiceHolder.shared.ensureLoaded(modelID: state.settings.parakeetModelID)
+                try await MLXLLMServiceHolder.shared.ensureLoaded(modelID: state.settings.llmModelID)
+            } catch { fail("live-demo models: \(error)") }
+            NSLog("[Screenshot] live-demo ready, mic \(AudioDeviceManager.shared.activeInputDeviceName()), accessibility \(AXIsProcessTrusted())")
+            tell("ready|\(AXIsProcessTrusted())|\(AudioDeviceManager.shared.activeInputDeviceName())")
+        }
     }
 
     private static func fail(_ reason: String) -> Never {

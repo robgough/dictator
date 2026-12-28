@@ -46,7 +46,9 @@ done
 cd "$REPO"
 
 WORK="${DICTATOR_SHOTS_WORK:-$REPO/.screenshots-work}"
-DD="$WORK/derived"
+DD="${DD:-$WORK/derived}"
+# Release for scripts/demo-video.sh, which films real speeds.
+CONFIG="${CONFIG:-Debug}"
 RAW="$WORK/raw"
 SPEC="$WORK/project-noinstall.yml"
 if [ -z "${DEVELOPER_DIR:-}" ]; then
@@ -102,7 +104,7 @@ xcodegen generate --spec "$SPEC" --project-root "$REPO" --project "$REPO" >/dev/
 build() {
   local scheme="$1" log="$WORK/build-$1.log"
   say "Building $scheme"
-  xcodebuild -project Dictator.xcodeproj -scheme "$scheme" -configuration Debug \
+  xcodebuild -project Dictator.xcodeproj -scheme "$scheme" -configuration "$CONFIG" \
     -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || true
   local compiles succeeded
   compiles=$(grep -c '^SwiftCompile' "$log" || true)
@@ -122,8 +124,8 @@ if [ -n "${BUILD_ONLY:-}" ]; then
   exit 0
 fi
 
-DICTATOR_APP="$DD/Build/Products/Debug/Dictator.app"
-MEETINGS_APP="$DD/Build/Products/Debug/Dictator Meetings.app"
+DICTATOR_APP="$DD/Build/Products/$CONFIG/Dictator.app"
+MEETINGS_APP="$DD/Build/Products/$CONFIG/Dictator Meetings.app"
 # Ad-hoc signing is all this environment can do, and it is all an unsigned
 # scratch build needs to launch. Nothing under ~/Applications is touched.
 codesign --force --deep --sign - "$DICTATOR_APP" >/dev/null 2>&1 || true

@@ -16,6 +16,12 @@ need; an app with none named isn't built.
 Everything below documents that pipeline. (The iPhone shots are separate — see
 the last section.)
 
+## The video
+
+`./scripts/demo-video.sh` films `docs/media/dictator-demo.mp4` with the real app
+and takes over the main screen for about a minute and a half; its header says
+what it needs. `PLACE=1 ./scripts/demo-video.sh` then puts the take on the site.
+
 ## The shots
 
 | File | What it shows | Shot id |
