@@ -91,6 +91,24 @@
                 type="application/octet-stream"
                 sparkle:edSignature="wD9q8O+WKqIBEDOcWr3WiixEX4T9D2zHb/rOr24xffSevNeVGtUB+2LmmWs27700av8CzsUxWIl8AaUXT66wCQ==" />
         </item>
+        <item>
+            <title>Version 2026.12.0</title>
+            <pubDate>Mon, 28 Dec 2026 14:13:37 +0000</pubDate>
+            <sparkle:version>43</sparkle:version>
+            <sparkle:shortVersionString>2026.12.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+  <li>The on-device AI models load faster.</li>
+  <li>The Models tab now shows what each model can do: which speech models handle languages other than English, and which note-writing models can write meeting notes and keep other languages untranslated.</li>
+  <li>A new Performance tab in Settings shows how fast your models really run on this Mac: per-call time, time to the first word and tokens a second for each kind of notes pass, time per call for cloud models, and how quickly meetings are transcribed and split by speaker. The figures are shared with Dictator on the same Mac, so both apps add to one set.</li>
+</ul>]]></description>
+            <enclosure
+                url="https://github.com/robgough/dictator/releases/download/meetings-v2026.12.0/Dictator-Meetings.dmg"
+                length="30533579"
+                type="application/octet-stream"
+                sparkle:edSignature="Fu0HzxLp6lPk0ftWevqpiY+2L+nPtLP4/JEAcBn7v5byuX6Q2ReHJSoYyEIctwvSiTYdaVHPICjUtIlmIKsRAw==" />
+        </item>
+    
     
     
     
