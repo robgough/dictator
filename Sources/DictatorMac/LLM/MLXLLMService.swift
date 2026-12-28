@@ -534,7 +534,7 @@ final class MLXLLMService: LLMEngine, LLMUsageReporting {
                 // Re-include the MODE: marker so the model keeps emitting it on the
                 // next turn — without it, follow-up replies often drop the marker
                 // and we lose REPLACE intent (parseAssistant falls back to .draft).
-                messages.append(.assistant("MODE: \(turn.mode.rawValue.uppercased())\n\(turn.reply)"))
+                messages.append(.assistant("\(LLMTextUtilities.assistantMarker(turn.mode, hasSelection: turn.selection?.isEmpty == false))\n\n\(turn.reply)"))
             }
 
             // Document context for the current turn, just before the current

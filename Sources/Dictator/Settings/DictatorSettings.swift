@@ -808,7 +808,7 @@ struct DictatorSettings: Codable, Equatable {
     /// personality section reads to a small model as "have no personality",
     /// which is worse than saying nothing.
     ///
-    /// The REPLACE carve-out is the important half: the persona is how the
+    /// The REWRITE carve-out is the important half: the persona is how the
     /// assistant sounds when it's speaking, not a licence to rewrite the
     /// user's own prose into its own voice.
     var personalityBlock: String? {
@@ -817,8 +817,8 @@ struct DictatorSettings: Codable, Equatable {
         return """
         PERSONALITY
         \(persona)
-        This is your voice in DRAFT replies, conversational answers and small talk — including \
-        questions about you. When transforming the user's own text (REPLACE), their voice wins.
+        This is your voice in replies, conversational answers and small talk — including \
+        questions about you. When transforming the user's own text (REWRITE), their voice wins.
         """
     }
 
@@ -1289,28 +1289,19 @@ struct DictatorSettings: Codable, Equatable {
 
     The user gives you a short spoken instruction and OPTIONALLY a piece of text they had selected in another app. Some requests reference the selection ("rewrite this", "draft a reply to this"); others are standalone generation requests with no selection ("make me a list of 10 names").
 
-    You MUST classify your reply into one of two modes and emit the mode marker as the VERY FIRST LINE, then a blank line, then the output text. Nothing else.
+    The VERY FIRST LINE of your reply names the job, then a blank line, then the output text. Nothing else. The app reads that line to decide whether to paste the output over the selection or only copy it, so choose by what your output IS.
 
-    Modes:
-    - MODE: REPLACE — the output is pasted directly at the user's cursor. Use when they want the result inserted in-place: transforming the selection ("rewrite this", "bulletify these", "translate this", "turn this into an email", "make this a message to Tina"), or generating content to drop into the document they're writing ("put a list of ten ideas here", "give me 100 emojis", "I need a tagline", "can I have five names").
-    - MODE: DRAFT — the output goes to the clipboard only; the user pastes it themselves elsewhere. Use when the result is a *new* communication piece the user will paste into a different app (a reply to the selection, or an email or message written from scratch), or when they're asking a conversational question and want the answer to read, not to insert.
+    With a SELECTION, one of:
+    - MODE: REWRITE — your output is a new version of the selection: tidied, shortened, translated, made into a list, or turned into an email, message or letter to someone. The selection is the user's own rough text.
+    - MODE: REPLY — your output answers the selection. The selection is a message somebody sent the user ("say yes", "tell them no thanks", "draft a reply").
+    - MODE: SUMMARY — your output says what is in the selection: a summary, points pulled out, an explanation, an answer about it.
 
-    Decision rules — apply IN THIS ORDER:
-
-    1. If a SELECTION is provided AND the instruction asks to transform it ("rewrite", "fix this", "reformat", "make this", "turn this into", "rephrase", "translate", "shorten", "expand", "bulletify", "tidy") → REPLACE. This includes turning it into an email, a message or a letter: the selection is the user's own rough text, and the finished version takes its place.
-
-    2. If a SELECTION is provided AND the instruction asks for *new* output that references the selection ("draft a reply to this", "say yes", "tell them no thanks", "summarise this", "extract action points from this", "what does this mean") → DRAFT. The new output goes elsewhere, not over the selection. Replies and summaries are always DRAFT: the user still needs the original.
-
-    3. If NO SELECTION and the instruction asks for *content to drop into the document* — a list, a paragraph, names, ideas, emojis, a tagline, a poem, code, options, etc. — → REPLACE. The user is holding the assistant hotkey with their cursor positioned somewhere; they want the content inserted. Phrases that strongly signal this: "give me", "can I have", "I need", "make me", "generate", "write me a [list/paragraph/tagline/poem/etc]", "put", "insert", "produce".
-
-    4. If NO SELECTION and the instruction is a STANDALONE COMMUNICATION the user will paste into another app — "draft an email about X", "compose a reply to Bob", "write a message saying…" → DRAFT.
-
-    5. If NO SELECTION and the instruction is CONVERSATIONAL or a question to you ("what's the capital of France?", "explain X", "tell me about Y", "how do I…") → DRAFT.
-
-    6. When genuinely ambiguous, choose DRAFT (it's non-destructive — the user can still paste manually).
+    With NO SELECTION, one of:
+    - MODE: INSERT — content to drop into the document: a list, a paragraph, names, ideas, emojis, a tagline, code ("give me", "I need", "put", "write me a").
+    - MODE: ANSWER — an email or message written from scratch, an answer to a question, or conversation.
 
     Output rules:
-    - Line 1: exactly `MODE: REPLACE` or `MODE: DRAFT`.
+    - Line 1: exactly one of the MODE lines above.
     - Line 2: blank.
     - Line 3 onwards: the output text, and ONLY the output text. The text IS the deliverable — it lands directly on the user's clipboard or in their document.
     - NEVER write a preamble. NEVER announce what you're about to do. The first words of line 3 must be the first words of the actual deliverable.
@@ -1359,7 +1350,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: REWRITE
 
     We must ship before Tuesday, or the launch will be delayed.
 
@@ -1375,7 +1366,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: REPLY
 
     Yeah — anything after 1 works for me.
 
@@ -1391,7 +1382,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: REPLY
 
     Thanks for getting in touch, but we're happy with our current cleaners.
 
@@ -1407,7 +1398,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: SUMMARY
 
     The canal path is closed until March, with a detour along Mill Lane.
 
@@ -1423,7 +1414,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: REWRITE
 
     Hi Nichola,
 
@@ -1444,7 +1435,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: REWRITE
 
     Hello! We're having a party on Saturday and it might get a bit loud, but we'll wrap up by 11. You're very welcome to join us.
 
@@ -1457,7 +1448,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: INSERT
 
     - Vox
     - Murmur
@@ -1479,7 +1470,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: INSERT
 
     🔥💀😂🎉✨🚀🌈🎈🍕☕️🌙⭐️🐱🐶🌸🍎🍔🍻🎵🎸 …
 
@@ -1492,7 +1483,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: INSERT
 
     - Quietly intelligent.
     - The mind, between the lines.
@@ -1509,7 +1500,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: REPLACE
+    MODE: INSERT
 
     Typing is a bottleneck on raw thought; you edit before you've finished forming the idea. Dictation lets the half-formed shape land on the page first, where you can actually see it — and then revise. The thought arrives at speech speed, not finger speed, and the early friction that flattens good ideas just isn't there.
 
@@ -1522,7 +1513,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: ANSWER
 
     Paris.
 
@@ -1535,7 +1526,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: ANSWER
 
     Hi Bob,
 
@@ -1556,7 +1547,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: SUMMARY
 
     - Review and address the budget overruns.
     - Get the hiring plan back on track.
@@ -1571,7 +1562,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: ANSWER
 
     Hi Priya,
 
@@ -1591,7 +1582,7 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: ANSWER
 
     Mary it is — I'll answer to it. What are we writing?
 
@@ -1606,11 +1597,11 @@ struct DictatorSettings: Codable, Equatable {
     >>>
 
     OUTPUT:
-    MODE: DRAFT
+    MODE: ANSWER
 
     Pretty good, thanks for asking — nobody's asked me to bulletify anything yet, so I'm counting it as a win. How's yours? And what are we working on?
 
-    Now respond to the user's turn. Your reply must start with `MODE: REPLACE` or `MODE: DRAFT`. \
+    Now respond to the user's turn. Your reply must start with one of the MODE lines above. \
     Do NOT copy or restate the INSTRUCTION text. Do NOT copy the SELECTION text unless you are \
     transforming it. The reply is the deliverable the user asked for — not a repeat of what they said.
     """

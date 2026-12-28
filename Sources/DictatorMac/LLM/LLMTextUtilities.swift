@@ -2,7 +2,7 @@ import Foundation
 
 /// Shared post-processing for LLM output. Both `MLXLLMService` and
 /// `AppleFoundationLLMService` produce text that gets fed through the same
-/// `<<<` / `>>>` wrapping protocol and the same `MODE: REPLACE/DRAFT` assistant
+/// `<<<` / `>>>` wrapping protocol and the same `MODE:` assistant
 /// marker convention — so the cleaning and parsing rules are engine-agnostic
 /// and live here rather than on either concrete service.
 enum LLMTextUtilities {
@@ -158,8 +158,21 @@ enum LLMTextUtilities {
         return s
     }
 
-    /// Pulls the `MODE: REPLACE`/`MODE: DRAFT` first-line marker the assistant
-    /// prompt asks the model to emit and returns the body. Falls back to `.draft`
+    /// The first-line marker for a reply already given, for replaying earlier
+    /// turns in the words the prompt uses.
+    static func assistantMarker(_ mode: AssistantMode, hasSelection: Bool) -> String {
+        switch mode {
+        case .replace: return hasSelection ? "MODE: REWRITE" : "MODE: INSERT"
+        case .draft: return hasSelection ? "MODE: REPLY" : "MODE: ANSWER"
+        }
+    }
+
+    /// Pulls the `MODE:` first-line marker the assistant prompt asks the model
+    /// to emit and returns the body. Dictator's prompt has the model name the
+    /// job (REWRITE and INSERT paste; REPLY, SUMMARY and ANSWER only copy),
+    /// because small models judge that far better than "paste or copy?".
+    /// REPLACE/DRAFT is the older pair, still used by Meetings' prompt and by
+    /// prompts people wrote themselves. Falls back to `.draft`
     /// (the safer default — clipboard-only, non-destructive) if the marker is
     /// missing or unrecognised.
     static func parseAssistant(_ raw: String) -> AssistantResult {
@@ -173,8 +186,7 @@ enum LLMTextUtilities {
             if upper.hasPrefix("MODE:") {
                 let suffix = upper.dropFirst("MODE:".count).trimmingCharacters(in: .whitespaces)
                 let mode: AssistantMode
-                if suffix.hasPrefix("REPLACE") { mode = .replace }
-                else if suffix.hasPrefix("DRAFT") { mode = .draft }
+                if ["REPLACE", "REWRITE", "INSERT"].contains(where: suffix.hasPrefix) { mode = .replace }
                 else { mode = .draft }
                 let bodyLines = lines.dropFirst(idx + 1)
                 let body = bodyLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)

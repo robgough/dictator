@@ -437,7 +437,8 @@ final class AppleFoundationLLMService: LLMEngine {
             \(LLMTextUtilities.renderAssistantUserMessage(selection: turn.selection, instruction: turn.instruction))
 
             Previous assistant reply:
-            MODE: \(turn.mode.rawValue.uppercased())
+            \(LLMTextUtilities.assistantMarker(turn.mode, hasSelection: turn.selection?.isEmpty == false))
+
             \(turn.reply)
             """)
         }
