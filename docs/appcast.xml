@@ -789,6 +789,39 @@
                 type="application/octet-stream"
                 sparkle:edSignature="M7VmGG2si0PnmuawXze/gfNVsdl/2TxA1CCPKrOwX4iA8Pu/0dF7mTcHgAZsn3BMA+gVY2U7JDkLqE/qrgffCA==" />
         </item>
+        <item>
+            <title>Version 2026.12.0</title>
+            <pubDate>Mon, 28 Dec 2026 13:45:18 +0000</pubDate>
+            <sparkle:version>42</sparkle:version>
+            <sparkle:shortVersionString>2026.12.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+  <li>Tell Dictator which languages you speak, during setup or in Settings → General. They are grouped by how well your speech model hears them, and if you pick more than one you can say which you mostly use. Languages your speech model can&#x27;t hear are no longer offered; any you&#x27;d already chosen stay chosen.</li>
+  <li>Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say &quot;Klammer auf&quot;, &quot;virgule&quot; or &quot;przecinek&quot; and get the mark. Words that are also ordinary words, like Dutch &quot;punt&quot; or Spanish &quot;punto&quot;, are judged from the sentence, so &quot;een goed punt&quot; keeps its point.</li>
+  <li>Setup now recommends speech and formatting models for your languages and your Mac&#x27;s memory, says why, and downloads them from the same screen. Settings → Models shows the same recommendation when your setup differs; nothing downloads until you click Switch.</li>
+  <li>If your microphone is muted or sending no sound, the HUD now says so and names the microphone while you are still talking. When there was sound but no words, it names the microphone too, so you can tell if the wrong one was listening.</li>
+  <li>If you switch apps while dictating, your text now goes back to the app and window you started in, and the HUD shows that app&#x27;s icon. Turn it off with Paste into the app you started in, in Settings → General.</li>
+  <li>Select a misheard word and spell it out, like &quot;K-E-R-R-I-G-A-N&quot;, and the word is replaced, keeping its capitals; with nothing selected, start with &quot;spell&quot;. With Learn from my corrections on, the fix is offered as a dictionary rule.</li>
+  <li>Say &quot;open brackets&quot; and &quot;close brackets&quot; and what&#x27;s between them is now bracketed, even if you pause around the words. Where English calls ( ) brackets, as in the UK, that&#x27;s what you get; say &quot;square brackets&quot; for [ ]. Brackets and quotes no longer pick up stray spaces or lose their partner, and just mentioning &quot;open paren&quot; mid-sentence leaves it as words.</li>
+  <li>If Dictator closes unexpectedly while formatting, your words are no longer lost: the transcript is in History the next time it opens.</li>
+  <li>The live preview is no longer a grey box: your words appear straight on the HUD, the last few firm up as they settle, and older lines fade out at the top. It no longer jumps or flickers as the HUD grows, and the mini HUD shows your latest words on a single line.</li>
+  <li>The HUD has a soft coloured glow, so it is easy to spot on a dark desktop, and new motion: a rolling wave in each step&#x27;s colour replaces the spinner, and the small island lays its steps out like the large one.</li>
+  <li>When a dictation has to wait for a model to load, the HUD now says so instead of looking stuck on Transcribing or Formatting. The on-device AI models also load faster.</li>
+  <li>Dictating before the speech model has downloaded now tells you so, and shows where to get it, instead of starting a large download in the middle of a dictation. If only the formatting model is missing, you get your plain transcript.</li>
+  <li>A formatting model that hands back your dictation in another language, usually English, is now caught and your words are kept as you said them.</li>
+  <li>Formatting no longer cuts off the end of Greek dictations, or of longer ones in Czech, Slovak, Hungarian and Slovenian.</li>
+  <li>Whisper Turbo with the language left on Automatic now detects the language you speak. Before, it assumed English.</li>
+  <li>Settings → Models marks what each model can do: other languages, reading screenshots, chat and meeting notes.</li>
+  <li>Settings → Usage now shows your last year of dictation as a heat map, and how fast each model really runs on your Mac, including Dictator Meetings&#x27; work. If you sync several Macs or an iPhone, you can switch between them.</li>
+  <li>Learn from my corrections now notices a word you fixed just before sending a message.</li>
+</ul>]]></description>
+            <enclosure
+                url="https://github.com/robgough/dictator/releases/download/v2026.12.0/Dictator.dmg"
+                length="31465958"
+                type="application/octet-stream"
+                sparkle:edSignature="u2LW0E6CjVYcz/gpxdQJtvoKFnwrj9rhTobnBjlpFjJjKZxPz8VDpWu8VDA1inQgfW17dd8d7uRGMMXQldoHCQ==" />
+        </item>
+    
     
     
     

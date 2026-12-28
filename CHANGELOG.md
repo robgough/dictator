@@ -13,6 +13,10 @@ entries as plain bullet lines.
 
 ## Unreleased
 
+_No changes yet._
+
+## v2026.12.0 — 2026-12-28
+
 - Tell Dictator which languages you speak, during setup or in Settings → General. They are grouped by how well your speech model hears them, and if you pick more than one you can say which you mostly use. Languages your speech model can't hear are no longer offered; any you'd already chosen stay chosen.
 - Spoken punctuation now works in most of the European languages Dictator transcribes, not just English: say "Klammer auf", "virgule" or "przecinek" and get the mark. Words that are also ordinary words, like Dutch "punt" or Spanish "punto", are judged from the sentence, so "een goed punt" keeps its point.
 - Setup now recommends speech and formatting models for your languages and your Mac's memory, says why, and downloads them from the same screen. Settings → Models shows the same recommendation when your setup differs; nothing downloads until you click Switch.
