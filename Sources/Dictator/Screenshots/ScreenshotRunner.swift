@@ -589,6 +589,7 @@ enum ScreenshotRunner {
         state.settings.transcriptionEngine = .parakeet
         state.settings.parakeetModelID = "parakeet-ultra"
         state.settings.llmEngine = .mlx
+        state.settings.userName = "Charlie"  // the assistant signs off emails with it
         state.settings.llmModelID = env["DICTATOR_FILM_LLM"] ?? "mlx-community/gemma-4-E2B-it-qat-4bit"
         if env["DICTATOR_FILM_POLISHED"] != nil { state.settings.defaultModeID = DictationMode.polishedID }
         if let raw = env["DICTATOR_HUD_STYLE"], let style = HUDStyle(rawValue: raw) { state.settings.hudStyle = style }

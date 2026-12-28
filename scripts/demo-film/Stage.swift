@@ -18,8 +18,8 @@ let speaker = env["STAGE_SPEAKER"] ?? ""
 let bottomHUD = ["pill", "mini"].contains(env["STAGE_HUD"] ?? "")
 // Top to bottom for the pill: 28, caption 46, 24, email 300, 36, the pill at
 // its tallest (three lines, about 108), 48.
-let frame = CGSize(width: 860, height: bottomHUD ? 590 : 640)
-let mailHeight: CGFloat = bottomHUD ? 300 : 336
+let frame = CGSize(width: 860, height: bottomHUD ? 720 : 640)
+let mailHeight: CGFloat = bottomHUD ? 430 : 336
 final class Key: NSWindow { override var canBecomeKey: Bool { true }; override var canBecomeMain: Bool { true } }
 final class Flipped: NSView { override var isFlipped: Bool { true } }
 
@@ -90,10 +90,10 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
             let line = NSView(frame: CGRect(x: 22, y: y + 27, width: 616, height: 1)); line.wantsLayer = true; line.layer!.backgroundColor = NSColor(white: 0.9, alpha: 1).cgColor; c.addSubview(line)
         }
         text = NSTextView(frame: CGRect(x: 16, y: 90, width: 628, height: mailHeight - 136))
-        text.font = .systemFont(ofSize: 20); text.isRichText = false; text.drawsBackground = false
+        text.font = .systemFont(ofSize: 16); text.isRichText = false; text.drawsBackground = false
         text.isAutomaticSpellingCorrectionEnabled = false; text.isContinuousSpellCheckingEnabled = false; text.isGrammarCheckingEnabled = false
         text.isAutomaticTextCompletionEnabled = false; text.inlinePredictionType = .no
-        let p = NSMutableParagraphStyle(); p.lineSpacing = 4; text.defaultParagraphStyle = p; text.typingAttributes = [.font: NSFont.systemFont(ofSize: 20), .paragraphStyle: p]
+        let p = NSMutableParagraphStyle(); p.lineSpacing = 3; text.defaultParagraphStyle = p; text.typingAttributes = [.font: NSFont.systemFont(ofSize: 16), .paragraphStyle: p]
         c.addSubview(text); mail.contentView = shell
         // A real Edit menu, so ⌘V and ⌘C reach the text the way they would in any app.
         let bar = NSMenu(), appItem = NSMenuItem(), editItem = NSMenuItem(); appItem.submenu = NSMenu(); let edit = NSMenu(title: "Edit")
@@ -191,7 +191,7 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
 
         mark("dictate"); show("fn", "Hold and talk", down: true); send("dictate-down")
         _ = try await until("recording", seconds: 10); try await pause(0.35)
-        try await play("dictate.wav")
+        try await play("dictate.wav"); try await pause(0.9)
         show("fn", "Let go", down: false); send("dictate-up"); mark("released")
         _ = try await until("done", seconds: 30); mark("done")
         show("fn", "Tidied up and typed in", down: false)
@@ -201,12 +201,20 @@ final class Flipped: NSView { override var isFlipped: Bool { true } }
         show("right ⌥", "Select text and say what to change", down: false); try await pause(1.5)
         mark("assist"); show("right ⌥", "Select text and say what to change", down: true); send("assist-down")
         _ = try await until("recording", seconds: 10); try await pause(0.35)
-        try await play("assist.wav")
+        // Hold on until the live text has caught up and can be read.
+        try await play("assist.wav"); try await pause(2.0)
         show("right ⌥", "Let go", down: false); send("assist-up"); mark("released")
         let r = try await until("done", seconds: 40); mark("done " + r)
-        show("right ⌥", "Done, all on your Mac", down: false)
+        if r.hasPrefix("done|false") {
+            // An email is a draft: Dictator copies it and leaves the pasting to you.
+            show("⌘V", "Ready to paste", down: false); try await pause(1.6)
+            show("⌘V", "Ready to paste", down: true); text.paste(nil); mark("pasted"); try await pause(0.4)
+            show("⌘V", "Done, all on your Mac", down: false)
+        } else {
+            show("right ⌥", "Done, all on your Mac", down: false)
+        }
         try await pause(0.6); text.setSelectedRange(NSRange(location: (text.string as NSString).length, length: 0))
-        try await pause(3.4); mark("end")
+        try await pause(5.5); mark("end")
         print("STAGE final text:\n\(text.string)")
         if let stream { try await stream.stopCapture(); try await pause(1.5) }
     }
