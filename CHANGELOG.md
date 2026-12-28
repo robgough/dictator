@@ -13,7 +13,7 @@ entries as plain bullet lines.
 
 ## Unreleased
 
-_No changes yet._
+- New installs now show the bottom pill while you dictate, instead of the notch island. If you already use Dictator, yours stays as it is; choose any style in Settings → General.
 
 ## v2026.12.0 — 2026-12-28
 

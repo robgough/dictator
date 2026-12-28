@@ -312,7 +312,9 @@ struct DictatorSettings: Codable, Equatable {
     /// Per-Mac: the reason to switch is the display attached to this machine
     /// (a notch island reads right on a MacBook, a bottom pill on a 32"
     /// monitor), so it shouldn't follow the user to their other Macs.
-    var hudStyle: HUDStyle = .island
+    /// The pill is the default because it reads right on any display; Macs
+    /// set up before that keep the style already saved in their local file.
+    var hudStyle: HUDStyle = .pill
 
     /// The recommendation the user said "Keep mine" to in Settings → Models
     /// (`SetupRecommendation.signature`). The card stays hidden until the

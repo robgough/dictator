@@ -27,7 +27,7 @@ enum DemoFixtures {
     static func settings() -> DictatorSettings {
         var settings = DictatorSettings.defaults
         settings.userName = userName
-        settings.hudStyle = .island
+        settings.hudStyle = .pill
         settings.hasCompletedOnboarding = true
         settings.preloadModelsOnLaunch = false
         settings.modes = modes()
