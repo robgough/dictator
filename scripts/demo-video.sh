@@ -47,11 +47,17 @@ for d in ids where s(d, kAudioObjectPropertyName) == CommandLine.arguments[1] { 
 
 DATA="$W/data-live-demo"; rm -rf "$DATA"; mkdir -p "$DATA/Application Support/Dictator"
 cp -cR "$HOME/Library/Application Support/Dictator/Models" "$DATA/Application Support/Dictator/Models"
+# The writing model, from Hugging Face's cache if Dictator hasn't got all of it:
+# otherwise the filming copy downloads gigabytes on every run.
+LLM="${LLM:-mlx-community/Qwen3.5-9B-4bit}"
+MODEL="$DATA/Application Support/Dictator/Models/llm/models/$LLM"
+CACHED="$(ls -d "$HOME/.cache/huggingface/hub/models--${LLM/\//--}"/snapshots/*/ 2>/dev/null | head -1 || true)"
+if [ ! -s "$MODEL/config.json" ] && [ -n "$CACHED" ]; then rm -rf "$MODEL"; mkdir -p "$MODEL"; cp -cRL "$CACHED" "$MODEL/"; fi
 trap 'pkill -f "$APP/Contents/MacOS/Dictator" 2>/dev/null || true; rm -rf "$DATA"' EXIT
 rm -f "$S/take.mov"
 # `open`, so macOS treats the copy as Dictator itself when it checks permissions.
 open -n -g "$APP" --stderr "$S/dictator.log" --env DICTATOR_SCREENSHOT=live-demo --env DICTATOR_SCREENSHOT_DATA="$DATA" \
-  --env DICTATOR_FILM_MIC="$MIC" --env DICTATOR_HUD_STYLE="${HUD:-pill}" --env DICTATOR_FILM_POLISHED=1 --env DICTATOR_FILM_LLM="${LLM:-mlx-community/Qwen3.5-9B-4bit}"
+  --env DICTATOR_FILM_MIC="$MIC" --env DICTATOR_HUD_STYLE="${HUD:-pill}" --env DICTATOR_FILM_POLISHED=1 --env DICTATOR_FILM_LLM="$LLM"
 for _ in $(seq 50); do PID=$(pgrep -f "$APP/Contents/MacOS/Dictator" || true); [ -n "$PID" ] && break; sleep 0.1; done
 STAGE_HUD="${HUD:-pill}" STAGE_OUT="$S/take.mov" STAGE_DICTATOR_PID="$PID" STAGE_AUDIO="$S" STAGE_SPEAKER="$UID_OUT" ${REHEARSE:+env STAGE_REHEARSE=1} "$S/Stage" | tee "$S/stage.log"
 [ -z "${REHEARSE:-}" ] || exit 0

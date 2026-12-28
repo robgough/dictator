@@ -385,6 +385,16 @@ Several files moved from Application Support to the synced folder and are migrat
 
 - `vlm-vision-check/` — loads a downloaded checkpoint through `VLMModelFactory` from the app's real on-disk layout, feeds it a screenshot, prints `phys_footprint`. **Run this before setting `visionCapable` on a catalog entry, and read the output** — a model that loads is not a model that answers usefully.
 - `gemma4-upstream-check/` — takes HF repo ids, downloads via the same Hub bridge the app uses, loads and generates. The fastest way to prove a new catalog model works end to end without launching Dictator.
+- `assistant-mode-check/` — does Assistant Mode replace the selection when it's
+  the user's own text being reworked, and only copy for replies, summaries and
+  answers? 36 cases, old prompt against new (`./one.sh <model|apple>`, `NEW=1`
+  for the new one only). Run it before touching the MODE rules or examples in
+  `builtinAssistantPrompt`: they trade off, and every model leans differently.
+  December 2026: "turn this into an email" was only copied, because the draft rule
+  named emails. Own text replaced went from 4–8 of 15 to 13–15 on Apple's model,
+  Gemma 4 E2B and 12B and Qwen 3.5 4B and 9B; replies and summaries copied stayed
+  at 16 of 16 on all but Apple's (13). Gemma 4 E4B still replaces on most replies
+  (copied 7 of 16, 5 before).
 - `tool-call-check/` — per model: is the tool-call format inferred, does it emit a parseable call with the right arguments, and does it *stop* calling once fed a result. **Run this before setting `chatCapable`.** Takes a list of repo ids and downloads anything missing. Also runs the tool-list conditions (2 / 60 / find_tools / index + find_tools) that set `ChatToolset.deferAboveToolCount` — re-run it before changing that threshold.
 - `clock-anaphora-check/` — renders the chat prompt four ways (clock prefixed,
   suffixed, suffixed-and-labelled, absent) against scenarios that need the clock
