@@ -897,6 +897,7 @@ final class Pipeline {
         // ranged text) just means no context this run.
         inFlight.appBundleID = bundleID
         rememberDeliveryTarget(isJournal || !settings.pasteAutomatically ? nil : frontmostApp)
+        if !isJournal { ElectronAccessibility.wakeIfNeeded(frontmostApp) }
         if currentMode.contextAwarenessEnabled, !frontmostIsSelf {
             Task.detached(priority: .userInitiated) { [weak self] in
                 let context = AXContextReader.capture(
@@ -2682,6 +2683,7 @@ final class Pipeline {
         // when the result window is open — that's conversation mode, which
         // never pastes.
         rememberDeliveryTarget(resultWindowIsVisible?() == true ? nil : NSWorkspace.shared.frontmostApplication)
+        ElectronAccessibility.wakeIfNeeded(NSWorkspace.shared.frontmostApplication)
         state = .capturingSelection
         // Reset the early-release flag for this attempt — leftover `true`
         // from a prior aborted setup would silently swallow this press.

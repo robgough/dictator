@@ -642,7 +642,33 @@ enum ScreenshotRunner {
                         for _ in 0..<8 { _ = await TextInjector.pasteTarget(); try? await Task.sleep(for: .milliseconds(500)) }
                         tell("warmed|\(TextInjector.focusedElementSummary())")
                     }
+                case "wake":  // as pressing a hotkey does, then what the delivery-time read sees
+                    Task { @MainActor in
+                        ElectronAccessibility.wakeIfNeeded(NSWorkspace.shared.frontmostApplication)
+                        try? await Task.sleep(for: .seconds(3))
+                        let c = AXContextReader.captureDetailed(maxBefore: 256, maxAfter: 64, requireFieldAccurate: true)
+                        tell("awake|before '\(c.context?.textBefore ?? "nil")' after '\(c.context?.textAfter ?? "nil")' hint removed \(c.placeholderChars) \(c.reason ?? "")")
+                    }
+                case "selection":
+                    Task { @MainActor in tell("selection|\((try? await SelectionGrabber.grab()) ?? "nothing")") }
                 case "quit": exit(0)
+                case let c? where c.hasPrefix("electron "):  // "electron on|off <pid>", for scratch/paste-target-check
+                    let parts = c.split(separator: " "), pid = pid_t(parts[2]) ?? 0
+                    let ok = ElectronAccessibility.set(parts[1] == "on", pid: pid)
+                    // How many things it now describes; counts only, nothing is read.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(4))
+                        let count = await Task.detached { () -> Int in
+                            var queue = [AXUIElementCreateApplication(pid)], n = 0
+                            while let e = queue.popLast(), n < 5000 {
+                                n += 1
+                                var v: CFTypeRef?
+                                if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v) == .success { queue += v as? [AXUIElement] ?? [] }
+                            }
+                            return n
+                        }.value
+                        tell("electron|set \(ok)|\(count) elements")
+                    }
                 default: break
                 }
             }

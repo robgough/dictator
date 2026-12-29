@@ -82,10 +82,14 @@ enum PlaceholderDetection {
     /// Cheap pre-conditions for the sibling-overlay check, so it costs nothing
     /// (not even the child reads) in ordinary documents. All of: the read
     /// starts at the very beginning of the field, is non-empty, is one short
-    /// line, and ends in a non-space character — if it ended in whitespace the
-    /// joiner wouldn't add a leading space anyway, so there'd be nothing to fix.
+    /// line, and doesn't end in a space. A single line break after it is fine:
+    /// Chromium adds one between the placeholder and the caret's empty
+    /// paragraph. The joiner copes with that, but the formatter would still be
+    /// told "Message #general" is what the user has written so far.
     nonisolated static func siblingOverlayGateOpen(before: String, startsAtFieldStart: Bool) -> Bool {
         guard startsAtFieldStart else { return false }
+        var before = Substring(before)
+        if let last = before.last, last.isNewline { before.removeLast() }
         guard !before.isEmpty, before.count <= maxPlaceholderLength else { return false }
         guard !before.contains(where: { $0.isNewline }) else { return false }
         guard let last = before.last, !last.isWhitespace else { return false }

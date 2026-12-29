@@ -20,6 +20,7 @@ entries as plain bullet lines.
 - The assistant no longer remembers things you didn't tell it. It often saved a made-up note about you after an ordinary request, and used it from then on. Check Settings → Assistant for any that slipped in.
 - The assistant can now replace text you've selected in Apple Mail. It used to copy its answer and open the assistant window instead, because it didn't recognise Mail's message box as somewhere to type.
 - The assistant can also replace selected text in Chrome, Firefox, Slack and other apps that don't tell Dictator what you're typing in. If the text can't be changed, you get the assistant window and a copy, as before.
+- In Slack, Discord, Signal, Claude and similar apps, Dictator can now read the text around your cursor once you've used it there, so names, spaces and capitals fit what you've already written. After the assistant replaces something, the new text stays selected for a follow-up.
 - Demo mode has a new cast of made-up people and companies.
 
 ## v2026.12.0 — 2026-12-28
