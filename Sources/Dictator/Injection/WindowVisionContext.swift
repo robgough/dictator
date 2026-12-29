@@ -614,7 +614,7 @@ enum WindowVisionContext {
                 maxTokens: 512
             )
             let content = String(
-                reply.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxContentChars)
+                RepeatedText.collapsing(reply).trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxContentChars)
             )
             guard !content.isEmpty, content.uppercased() != "NONE" else {
                 return .failed("the model saw no usable text")
@@ -655,7 +655,7 @@ enum WindowVisionContext {
                 Attachment(image)
             }
             let content = String(
-                response.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxContentChars)
+                RepeatedText.collapsing(response.content).trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxContentChars)
             )
             guard !content.isEmpty, content.uppercased() != "NONE" else {
                 return .failed("the model saw no usable text")

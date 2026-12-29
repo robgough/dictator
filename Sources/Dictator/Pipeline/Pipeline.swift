@@ -3185,7 +3185,7 @@ final class Pipeline {
         await deliverAssistant(
             text: text,
             mode: result.mode,
-            hadSelection: selection != nil,
+            selection: selection,
             threadID: thread.id,
             replyID: replyMessage.id,
             remembered: rememberedNote
@@ -3195,7 +3195,7 @@ final class Pipeline {
     }
 
     private func deliverAssistant(
-        text: String, mode: AssistantMode, hadSelection: Bool,
+        text: String, mode: AssistantMode, selection: String?,
         threadID: UUID, replyID: UUID, remembered: String? = nil
     ) async {
         // Trailing space so the next keystroke doesn't glue itself to this chunk —
@@ -3246,7 +3246,12 @@ final class Pipeline {
                     NSPasteboard.general.setString(text, forType: .string)
                 }
                 let target = await TextInjector.pasteTarget()
-                if target == .none || (target == .unsure && !hadSelection) {
+                if target == .unsure, let selection {
+                    pasted = await injector.deliverChecking(text: text, over: selection)
+                    note = pasted ? "Replaced selection, also copied" : "Can't be changed there — copied to clipboard"
+                    break
+                }
+                guard target == .editable else {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                     pasted = false
@@ -3258,10 +3263,10 @@ final class Pipeline {
                 // overwrites a selection if one exists, or just inserts otherwise.
                 // selectAfterPaste keeps the just-inserted text selected so the
                 // user can immediately reprompt the assistant on it.
-                switch injector.deliver(text: text, selectAfterPaste: true, keepOnClipboard: target == .unsure) {
+                switch injector.deliver(text: text, selectAfterPaste: true) {
                 case .pasted:
                     pasted = true
-                    note = target == .unsure ? "Pasted, and on your clipboard" : hadSelection ? "Replaced selection" : "Inserted"
+                    note = selection != nil ? "Replaced selection" : "Inserted"
                 case .copiedOnly(let reason):
                     pasted = false
                     note = reason

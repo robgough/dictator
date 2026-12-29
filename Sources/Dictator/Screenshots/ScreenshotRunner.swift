@@ -621,9 +621,15 @@ enum ScreenshotRunner {
                 case "assist-up": state.pipeline.finishAssistant()
                 case "replace":  // the delivery half of Assistant Mode, for scratch/paste-target-check
                     Task { @MainActor in
+                        let grabbed = (try? await SelectionGrabber.grab()) ?? nil
                         let target = await TextInjector.pasteTarget()
-                        if target == .editable { filmInjector.deliver(text: "REPLACED", selectAfterPaste: true) }
-                        tell("replaced|\(target)|\(TextInjector.focusedElementSummary())")
+                        var landed = target == .editable
+                        if target == .unsure, let grabbed {
+                            landed = await filmInjector.deliverChecking(text: "REPLACED", over: grabbed)
+                        } else if landed {
+                            filmInjector.deliver(text: "REPLACED", selectAfterPaste: true)
+                        }
+                        tell("replaced|\(target)|landed \(landed)|picked up \(grabbed ?? "nothing")|\(TextInjector.focusedElementSummary())")
                     }
                 case "quit": exit(0)
                 default: break

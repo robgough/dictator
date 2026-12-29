@@ -81,6 +81,20 @@ final class TextInjector {
         return .pasted
     }
 
+    /// Pastes over a selection when `pasteTarget` couldn't tell whether it can
+    /// be edited (Chrome, Firefox and Electron apps don't say). Afterwards, if
+    /// the same text is still selected, the paste went nowhere: it was a page
+    /// being read. The text stays on the clipboard either way.
+    func deliverChecking(text: String, over selection: String) async -> Bool {
+        guard case .pasted = deliver(text: text, keepOnClipboard: true) else { return false }
+        try? await Task.sleep(for: .milliseconds(400))
+        let after = (try? await SelectionGrabber.grab()) ?? nil
+        func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let landed = after.map { trimmed($0) != trimmed(selection) } ?? true
+        if !landed { MicLog.log("Paste didn't land: the selection is still there") }
+        return landed
+    }
+
     // MARK: - Handing focus back to an app
 
     /// The window that had focus in an app, read so a later paste can land
