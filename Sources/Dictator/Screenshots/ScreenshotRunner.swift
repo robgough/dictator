@@ -631,6 +631,17 @@ enum ScreenshotRunner {
                         }
                         tell("replaced|\(target)|landed \(landed)|picked up \(grabbed ?? "nothing")|\(TextInjector.focusedElementSummary())")
                     }
+                case "warm":  // as if VoiceOver or a similar tool had woken the app's Accessibility
+                    Task { @MainActor in
+                        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+                            let app = AXUIElementCreateApplication(pid)
+                            for name in ["AXManualAccessibility", "AXEnhancedUserInterface"] {
+                                AXUIElementSetAttributeValue(app, name as CFString, kCFBooleanTrue)
+                            }
+                        }
+                        for _ in 0..<8 { _ = await TextInjector.pasteTarget(); try? await Task.sleep(for: .milliseconds(500)) }
+                        tell("warmed|\(TextInjector.focusedElementSummary())")
+                    }
                 case "quit": exit(0)
                 default: break
                 }

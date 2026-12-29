@@ -239,9 +239,10 @@ final class TextInjector {
             return .editable
         }
         if isSettable(element, kAXSelectedTextAttribute) { return .editable }
-        // Browsers give an editable box inside a page its own text role, so a
-        // focused page that can't be set is one that's only being read.
-        if role == "AXWebArea" { return isSettable(element, kAXValueAttribute) ? .editable : .none }
+        // A page that can't be set isn't proof it's only being read: Firefox
+        // reports the page even while you type in a box on it. The menu says
+        // no in WebKit; elsewhere it's always yes, so the paste gets checked.
+        if role == "AXWebArea", isSettable(element, kAXValueAttribute) { return .editable }
         return pasteMenuItemEnabled() == true ? .unsure : .none
     }
 
