@@ -821,6 +821,30 @@
                 type="application/octet-stream"
                 sparkle:edSignature="u2LW0E6CjVYcz/gpxdQJtvoKFnwrj9rhTobnBjlpFjJjKZxPz8VDpWu8VDA1inQgfW17dd8d7uRGMMXQldoHCQ==" />
         </item>
+        <item>
+            <title>Version 2026.12.1</title>
+            <pubDate>Tue, 29 Dec 2026 02:14:02 +0000</pubDate>
+            <sparkle:version>44</sparkle:version>
+            <sparkle:shortVersionString>2026.12.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+  <li>The live preview no longer blinks out and fades back in when Dictator changes its mind about an earlier word: only that word changes.</li>
+  <li>New installs now show the bottom pill while you dictate, instead of the notch island. If you already use Dictator, yours stays as it is; choose any style in Settings → General.</li>
+  <li>Select your own rough text, ask the assistant to turn it into an email, message or letter, and the finished version now replaces it. Before, it was often only copied for you to paste.</li>
+  <li>When you ask the assistant to answer a message you&#x27;ve selected, or sum it up, it&#x27;s much less likely to paste over the original, most noticeably with Gemma 4 E4B.</li>
+  <li>The assistant no longer remembers things you didn&#x27;t tell it. It often saved a made-up note about you after an ordinary request, and used it from then on. Check Settings → Assistant for any that slipped in.</li>
+  <li>The assistant can now replace text you&#x27;ve selected in Apple Mail. It used to copy its answer and open the assistant window instead, because it didn&#x27;t recognise Mail&#x27;s message box as somewhere to type.</li>
+  <li>The assistant can also replace selected text in Chrome, Firefox, Slack and other apps that don&#x27;t tell Dictator what you&#x27;re typing in. If the text can&#x27;t be changed, you get the assistant window and a copy, as before.</li>
+  <li>In Slack, Discord, Signal, Claude and similar apps, Dictator can now read the text around your cursor once you&#x27;ve used it there, so names, spaces and capitals fit what you&#x27;ve already written. After the assistant replaces something, the new text stays selected for a follow-up.</li>
+  <li>Demo mode has a new cast of made-up people and companies.</li>
+</ul>]]></description>
+            <enclosure
+                url="https://github.com/robgough/dictator/releases/download/v2026.12.1/Dictator.dmg"
+                length="31514457"
+                type="application/octet-stream"
+                sparkle:edSignature="hDMd7M5uzcJp7HjQfLmPU74hUCEl9QFk64suE9GLIGOCYyu1iezigwG4b0a1KQ4ttyoPw610LonomOxbeKQSCg==" />
+        </item>
+    
     
     
     
